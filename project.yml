@@ -37,6 +37,7 @@ targets:
       - target: ActivityMonitor
       - target: ShieldConfig
       - target: ShieldAction
+      - target: PrayerWidget
     scheme: {}
     settings:
       base:
@@ -129,4 +130,29 @@ targets:
       path: Extensions/ShieldAction/ShieldAction.entitlements
       properties:
         com.apple.developer.family-controls: true
+        com.apple.security.application-groups: [$(APP_GROUP_ID)]
+
+  PrayerWidget:
+    type: app-extension
+    platform: iOS
+    sources:
+      - Extensions/PrayerWidget
+      - Shared/Core
+      - Shared/Scheduling/PrayerTimesService.swift
+    dependencies:
+      - package: Adhan
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.myprayer.app.widget
+    info:
+      path: Extensions/PrayerWidget/Info.plist
+      properties:
+        CFBundleDisplayName: أوقات الصلاة
+        CFBundleDevelopmentRegion: ar
+        AppGroupID: $(APP_GROUP_ID)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    entitlements:
+      path: Extensions/PrayerWidget/PrayerWidget.entitlements
+      properties:
         com.apple.security.application-groups: [$(APP_GROUP_ID)]

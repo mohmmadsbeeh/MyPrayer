@@ -137,14 +137,37 @@ struct Mosque: Codable, Equatable {
     /// دقائق بين الأذان والإقامة لكل صلاة
     var iqamaOffsets: [String: Int] = Dictionary(uniqueKeysWithValues: Salah.allCases.map { ($0.rawValue, $0.defaultIqamaOffset) })
 
+    /// وقت إقامة ثابت (دقائق منذ منتصف الليل) — يتقدّم على الإزاحة إن وُجد
+    var iqamaFixed: [String: Int]?
+
     func offset(for s: Salah) -> Int { iqamaOffsets[s.rawValue] ?? s.defaultIqamaOffset }
+    func fixedMinutes(for s: Salah) -> Int? { iqamaFixed?[s.rawValue] }
 }
 
 // MARK: - Log
 
-enum PrayedWhere: String, Codable {
-    case home, mosque
-    var name: String { self == .home ? "في البيت" : "في المسجد" }
+enum PrayedWhere: String, Codable, CaseIterable {
+    case mosque, home
+    /// قضاء: صُلّيت بعد خروج وقتها
+    case late
+
+    var name: String {
+        switch self {
+        case .mosque: return "في المسجد"
+        case .home: return "في البيت / العمل"
+        case .late: return "قضاء (بعد خروج الوقت)"
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .mosque: return "building.columns.circle.fill"
+        case .home: return "checkmark.circle.fill"
+        case .late: return "clock.badge.checkmark.fill"
+        }
+    }
+
+    var onTime: Bool { self != .late }
 }
 
 struct PrayerLog: Codable, Equatable {
@@ -153,6 +176,7 @@ struct PrayerLog: Codable, Equatable {
 
     func prayed(_ s: Salah, day: String) -> PrayedWhere? { days[day]?[s.rawValue] }
     func count(day: String) -> Int { days[day]?.count ?? 0 }
+    func onTimeCount(day: String) -> Int { days[day]?.values.filter(\.onTime).count ?? 0 }
 
     mutating func mark(_ s: Salah, day: String, at place: PrayedWhere) {
         days[day, default: [:]][s.rawValue] = place

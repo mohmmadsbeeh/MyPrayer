@@ -46,7 +46,23 @@ enum PrayerTimesService {
 
     static func iqama(_ s: Salah, adhan: Date, mosque: Mosque?) -> Date? {
         guard let mosque else { return nil }
+        if let m = mosque.fixedMinutes(for: s) {
+            return Calendar.current.startOfDay(for: adhan).addingTimeInterval(TimeInterval(m * 60))
+        }
         return adhan.addingTimeInterval(TimeInterval(mosque.offset(for: s) * 60))
+    }
+
+    /// نهاية وقت الصلاة: الفجر حتى الشروق، والعشاء حتى فجر اليوم التالي
+    static func endTime(_ s: Salah, day: DayTimes, settings: AppSettings) -> Date {
+        switch s {
+        case .fajr: return day.sunrise
+        case .dhuhr: return day.time(.asr)
+        case .asr: return day.time(.maghrib)
+        case .maghrib: return day.time(.isha)
+        case .isha:
+            let next = Calendar.current.date(byAdding: .day, value: 1, to: day.date) ?? day.date
+            return times(on: next, settings: settings)?.time(.fajr) ?? day.time(.isha).addingTimeInterval(6 * 3600)
+        }
     }
 
     /// الصلاة القادمة بعد "now" (اليوم أو غداً)

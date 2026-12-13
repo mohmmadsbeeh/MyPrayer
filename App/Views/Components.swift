@@ -60,11 +60,41 @@ struct Card<Content: View>: View {
     }
 }
 
+/// صلاة يريد المستخدم تسجيلها
+struct MarkTarget: Identifiable, Equatable {
+    let salah: Salah
+    let day: String
+    /// خرج وقتها
+    let isLate: Bool
+    var id: String { "\(day)|\(salah.rawValue)" }
+}
+
+extension View {
+    /// نافذة «أين صلّيت؟» مع خيار القضاء
+    func markPrayerDialog(_ target: Binding<MarkTarget?>, model: AppModel) -> some View {
+        let t = target.wrappedValue
+        let title = t.map { "صلاة \($0.salah.name(on: DayKey.date($0.day) ?? Date()))" } ?? ""
+        return confirmationDialog(title,
+                                  isPresented: Binding(get: { target.wrappedValue != nil },
+                                                       set: { if !$0 { target.wrappedValue = nil } }),
+                                  titleVisibility: .visible,
+                                  presenting: t) { t in
+            let order: [PrayedWhere] = t.isLate ? [.late, .mosque, .home] : [.mosque, .home, .late]
+            ForEach(order, id: \.self) { place in
+                Button(place.name) { model.markPrayed(t.salah, day: t.day, at: place) }
+            }
+            Button("إلغاء", role: .cancel) {}
+        } message: { t in
+            Text(t.isLate ? "خرج وقت هذه الصلاة، هل صلّيتها قضاءً؟" : "أين صلّيت؟")
+        }
+    }
+}
+
 /// شريط يظهر عندما تكون التطبيقات مقفلة الآن
 struct ActiveLockBanner: View {
     @Environment(AppModel.self) private var model
     let lock: ActiveLock
-    @State private var askWhere = false
+    @State private var target: MarkTarget?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -79,7 +109,7 @@ struct ActiveLockBanner: View {
                 .foregroundStyle(.white.opacity(0.8))
 
             Button {
-                if lock.isTest { model.emergencyUnlock() } else { askWhere = true }
+                if lock.isTest { model.emergencyUnlock() } else { target = model.markTarget(lock.salah, day: lock.day) }
             } label: {
                 Text(lock.isTest ? "إنهاء التجربة" : "صلّيت ✓")
                     .font(.headline)
@@ -99,10 +129,6 @@ struct ActiveLockBanner: View {
         .padding(16)
         .background(Theme.headerGradient)
         .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
-        .confirmationDialog("أين صلّيت؟", isPresented: $askWhere, titleVisibility: .visible) {
-            Button("في المسجد") { model.markPrayed(lock.salah, day: lock.day, at: .mosque) }
-            Button("في البيت / العمل") { model.markPrayed(lock.salah, day: lock.day, at: .home) }
-            Button("إلغاء", role: .cancel) {}
-        }
+        .markPrayerDialog($target, model: model)
     }
 }

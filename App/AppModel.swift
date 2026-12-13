@@ -2,6 +2,7 @@ import Foundation
 import SwiftUI
 import FamilyControls
 import CoreLocation
+import WidgetKit
 
 @MainActor
 @Observable
@@ -34,6 +35,7 @@ final class AppModel {
         LockScheduler.reschedule()
         NotificationScheduler.reschedule()
         activeLock = store.activeLock
+        WidgetCenter.shared.reloadAllTimelines()
     }
 
     // MARK: Settings
@@ -78,6 +80,15 @@ final class AppModel {
 
     func prayed(_ s: Salah, day: String) -> PrayedWhere? { log.prayed(s, day: day) }
 
+    /// هل خرج وقت الصلاة؟ (لاقتراح القضاء)
+    func markTarget(_ s: Salah, day: String, now: Date = Date()) -> MarkTarget {
+        var late = false
+        if let d = DayKey.date(day), let t = times(on: d) {
+            late = now >= PrayerTimesService.endTime(s, day: t, settings: settings)
+        }
+        return MarkTarget(salah: s, day: day, isLate: late)
+    }
+
     func markPrayed(_ s: Salah, day: String, at place: PrayedWhere) {
         var l = store.log
         l.mark(s, day: day, at: place)
@@ -94,6 +105,7 @@ final class AppModel {
         l.unmark(s, day: day)
         store.log = l
         log = l
+        WidgetCenter.shared.reloadAllTimelines()
     }
 
     // MARK: Lock
@@ -169,6 +181,14 @@ final class AppModel {
         setMosque(m)
     }
 
+    func setIqamaFixed(_ s: Salah, minutes: Int?) {
+        guard var m = mosque else { return }
+        var fixed = m.iqamaFixed ?? [:]
+        fixed[s.rawValue] = minutes
+        m.iqamaFixed = fixed.isEmpty ? nil : fixed
+        setMosque(m)
+    }
+
     var mosqueLocation: CLLocation? {
         mosque.map { CLLocation(latitude: $0.latitude, longitude: $0.longitude) }
     }
@@ -181,6 +201,7 @@ final class AppModel {
     // MARK: Stats
 
     func count(on date: Date) -> Int { log.count(day: DayKey.of(date)) }
+    func onTimeCount(on date: Date) -> Int { log.onTimeCount(day: DayKey.of(date)) }
 
     var currentStreak: Int {
         let cal = Calendar.current
@@ -211,15 +232,16 @@ final class AppModel {
         return (0..<n).reversed().compactMap { Calendar.current.date(byAdding: .day, value: -$0, to: today) }
     }
 
+    /// نسبة الصلاة في وقتها
     func rate(of s: Salah, days n: Int) -> Double {
         let days = lastDays(n)
-        let done = days.filter { log.prayed(s, day: DayKey.of($0)) != nil }.count
+        let done = days.filter { log.prayed(s, day: DayKey.of($0))?.onTime == true }.count
         return Double(done) / Double(max(1, days.count))
     }
 
-    func mosqueCount(days n: Int) -> Int {
+    func count(_ place: PrayedWhere, days n: Int) -> Int {
         lastDays(n).reduce(0) { sum, d in
-            sum + (log.days[DayKey.of(d)]?.values.filter { $0 == .mosque }.count ?? 0)
+            sum + (log.days[DayKey.of(d)]?.values.filter { $0 == place }.count ?? 0)
         }
     }
 }

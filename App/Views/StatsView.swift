@@ -9,10 +9,11 @@ struct StatsView: View {
         NavigationStack {
             ScrollView {
                 VStack(spacing: 16) {
-                    HStack(spacing: 12) {
+                    LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12) {
                         stat("\(model.currentStreak)", "أيام متتالية", "flame.fill", .orange)
                         stat("\(model.bestStreak)", "أفضل سلسلة", "trophy.fill", Theme.gold)
-                        stat("\(model.mosqueCount(days: 30))", "في المسجد (٣٠ يوم)", "building.columns.fill", Theme.brand)
+                        stat("\(model.count(.mosque, days: 30))", "في المسجد (٣٠ يوم)", "building.columns.fill", Theme.brand)
+                        stat("\(model.count(.late, days: 30))", "قضاء (٣٠ يوم)", "clock.badge.checkmark.fill", .purple)
                     }
 
                     Card {
@@ -34,12 +35,18 @@ struct StatsView: View {
 
                     Card {
                         Text("آخر ٣٥ يوماً").font(.headline)
+                        Text("النقطة البنفسجية: يوم فيه صلاة قضاء").font(.caption2).foregroundStyle(.secondary)
                         let days = model.lastDays(35)
                         LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: 7), spacing: 6) {
                             ForEach(days, id: \.self) { d in
                                 let c = model.count(on: d)
                                 RoundedRectangle(cornerRadius: 5)
                                     .fill(c == 0 ? Color(.tertiarySystemFill) : Theme.brand.opacity(0.2 + Double(c) * 0.16))
+                                    .overlay(alignment: .topTrailing) {
+                                        if model.onTimeCount(on: d) < c {
+                                            Circle().fill(.purple).frame(width: 6, height: 6).padding(3)
+                                        }
+                                    }
                                     .aspectRatio(1, contentMode: .fit)
                                     .overlay(Text("\(Calendar.current.component(.day, from: d))")
                                         .font(.caption2)
@@ -49,7 +56,7 @@ struct StatsView: View {
                     }
 
                     Card {
-                        Text("الالتزام بكل صلاة (٣٠ يوماً)").font(.headline)
+                        Text("الصلاة في وقتها (٣٠ يوماً)").font(.headline)
                         ForEach(Salah.allCases) { s in
                             let r = model.rate(of: s, days: 30)
                             VStack(alignment: .leading, spacing: 4) {

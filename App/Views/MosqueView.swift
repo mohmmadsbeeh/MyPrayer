@@ -117,24 +117,66 @@ struct MosqueView: View {
 
         Section {
             ForEach(Salah.allCases) { s in
-                let offset = m.offset(for: s)
-                Stepper(value: Binding(get: { offset }, set: { model.setIqamaOffset(s, minutes: $0) }), in: 0...60) {
-                    HStack {
-                        Text(s.name)
-                        Spacer()
-                        if let iq = model.iqama(s, on: Date()) {
-                            Text(Format.time(iq)).foregroundStyle(Theme.brand).monospacedDigit()
-                        }
-                        Text("+\(offset) د").foregroundStyle(.secondary).font(.footnote)
-                    }
-                }
+                IqamaRow(salah: s, mosque: m)
             }
             Stepper("تذكير قبل الإقامة بـ \(model.settings.iqamaReminderMinutes) دقيقة",
                     value: model.binding(\.iqamaReminderMinutes), in: 0...30, step: 5)
         } header: {
-            Text("أوقات الإقامة (دقائق بعد الأذان)")
+            Text("أوقات الإقامة")
         } footer: {
-            Text("اضبطها حسب جدول مسجدك. يمكنك جعل القفل يبدأ عند الإقامة من تبويب «القفل».")
+            Text("انسخها من جدول مسجدك (أو من تطبيق المسجد): إما دقائق بعد الأذان، أو وقت ثابت. يمكنك جعل القفل يبدأ عند الإقامة من تبويب «القفل».")
         }
+    }
+}
+
+/// إقامة صلاة واحدة: دقائق بعد الأذان أو وقت ثابت
+private struct IqamaRow: View {
+    @Environment(AppModel.self) private var model
+    let salah: Salah
+    let mosque: Mosque
+
+    var body: some View {
+        let fixed = mosque.fixedMinutes(for: salah)
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Label(salah.name, systemImage: salah.symbol)
+                Spacer()
+                if let iq = model.iqama(salah, on: Date()) {
+                    Text(Format.time(iq)).foregroundStyle(Theme.brand).monospacedDigit().bold()
+                }
+            }
+            Picker("النوع", selection: Binding(
+                get: { fixed != nil },
+                set: { isFixed in
+                    if isFixed {
+                        let iq = model.iqama(salah, on: Date()) ?? Date()
+                        let c = Calendar.current.dateComponents([.hour, .minute], from: iq)
+                        model.setIqamaFixed(salah, minutes: (c.hour ?? 0) * 60 + (c.minute ?? 0))
+                    } else {
+                        model.setIqamaFixed(salah, minutes: nil)
+                    }
+                }
+            )) {
+                Text("بعد الأذان").tag(false)
+                Text("وقت ثابت").tag(true)
+            }
+            .pickerStyle(.segmented)
+
+            if let fixed {
+                DatePicker("وقت الإقامة", selection: Binding(
+                    get: { Calendar.current.startOfDay(for: Date()).addingTimeInterval(TimeInterval(fixed * 60)) },
+                    set: { d in
+                        let c = Calendar.current.dateComponents([.hour, .minute], from: d)
+                        model.setIqamaFixed(salah, minutes: (c.hour ?? 0) * 60 + (c.minute ?? 0))
+                    }
+                ), displayedComponents: .hourAndMinute)
+            } else {
+                Stepper("بعد الأذان بـ \(mosque.offset(for: salah)) دقيقة",
+                        value: Binding(get: { mosque.offset(for: salah) },
+                                       set: { model.setIqamaOffset(salah, minutes: $0) }),
+                        in: 0...90)
+            }
+        }
+        .padding(.vertical, 4)
     }
 }

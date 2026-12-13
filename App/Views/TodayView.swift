@@ -3,7 +3,7 @@ import UIKit
 
 struct TodayView: View {
     @Environment(AppModel.self) private var model
-    @State private var markTarget: Salah?
+    @State private var dayOffset = 0
 
     var body: some View {
         NavigationStack {
@@ -15,13 +15,7 @@ struct TodayView: View {
                         if let lock = model.activeLock {
                             ActiveLockBanner(lock: lock)
                         }
-                        if let day = model.times(on: now) {
-                            prayerList(day, now: now)
-                        } else {
-                            Card {
-                                Label("حدّد موقعك من الإعدادات لعرض أوقات الصلاة", systemImage: "location.slash")
-                            }
-                        }
+                        DayPrayersCard(dayOffset: $dayOffset, now: now)
                     }
                     .padding()
                 }
@@ -29,14 +23,6 @@ struct TodayView: View {
             }
             .navigationTitle("صلاتي")
             .navigationBarTitleDisplayMode(.inline)
-            .confirmationDialog("أين صلّيت؟", isPresented: Binding(get: { markTarget != nil }, set: { if !$0 { markTarget = nil } }),
-                                titleVisibility: .visible) {
-                if let s = markTarget {
-                    Button("في المسجد") { model.markPrayed(s, day: DayKey.of(Date()), at: .mosque) }
-                    Button("في البيت / العمل") { model.markPrayed(s, day: DayKey.of(Date()), at: .home) }
-                }
-                Button("إلغاء", role: .cancel) {}
-            }
         }
     }
 
@@ -76,47 +62,79 @@ struct TodayView: View {
         .background(Theme.headerGradient)
         .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
     }
+}
 
-    private func prayerList(_ day: DayTimes, now: Date) -> some View {
-        let key = DayKey.of(now)
-        return Card {
+/// صلوات يوم واحد مع التنقل بين الأيام (لتسجيل صلوات فائتة/قضاء)
+struct DayPrayersCard: View {
+    @Environment(AppModel.self) private var model
+    @Binding var dayOffset: Int
+    let now: Date
+    @State private var target: MarkTarget?
+
+    private var date: Date { Calendar.current.date(byAdding: .day, value: dayOffset, to: now) ?? now }
+
+    var body: some View {
+        let key = DayKey.of(date)
+        Card {
             HStack {
-                Text("صلوات اليوم").font(.headline)
+                Button { dayOffset -= 1 } label: { Image(systemName: "chevron.right") }
+                    .disabled(dayOffset <= -30)
                 Spacer()
-                Text("\(model.log.count(day: key)) / ٥").font(.subheadline).foregroundStyle(.secondary)
-            }
-            ForEach(Salah.allCases) { s in
-                row(s, day: day, key: key, now: now)
-                if s == .fajr {
-                    HStack {
-                        Image(systemName: "sunrise.fill").frame(width: 28).foregroundStyle(.orange)
-                        Text("الشروق").foregroundStyle(.secondary)
-                        Spacer()
-                        Text(Format.time(day.sunrise)).foregroundStyle(.secondary)
-                    }
-                    .font(.subheadline)
-                    .padding(.vertical, 4)
+                VStack(spacing: 2) {
+                    Text(dayOffset == 0 ? "صلوات اليوم" : dayOffset == -1 ? "صلوات الأمس" : Format.gregorian(date))
+                        .font(.headline)
+                    Text("\(model.log.count(day: key)) / ٥").font(.caption).foregroundStyle(.secondary)
                 }
+                Spacer()
+                Button { dayOffset += 1 } label: { Image(systemName: "chevron.left") }
+                    .disabled(dayOffset >= 0)
             }
-            if model.mosque != nil {
-                Text("الوقت الصغير تحت كل صلاة هو موعد الإقامة في \(model.mosque!.name)")
-                    .font(.caption2).foregroundStyle(.secondary)
+
+            if let day = model.times(on: date) {
+                ForEach(Salah.allCases) { s in
+                    row(s, day: day, key: key)
+                    if s == .fajr {
+                        HStack {
+                            Image(systemName: "sunrise.fill").frame(width: 28).foregroundStyle(.orange)
+                            Text("الشروق").foregroundStyle(.secondary)
+                            Spacer()
+                            Text(Format.time(day.sunrise)).foregroundStyle(.secondary)
+                        }
+                        .font(.subheadline)
+                        .padding(.vertical, 4)
+                    }
+                }
+                if let m = model.mosque, dayOffset == 0 {
+                    Text("الوقت الصغير تحت كل صلاة هو موعد الإقامة في \(m.name)")
+                        .font(.caption2).foregroundStyle(.secondary)
+                }
+                if dayOffset != 0 {
+                    Button("العودة إلى اليوم") { dayOffset = 0 }.font(.footnote)
+                }
+            } else {
+                Label("حدّد موقعك من الإعدادات لعرض أوقات الصلاة", systemImage: "location.slash")
             }
         }
+        .markPrayerDialog($target, model: model)
     }
 
-    private func row(_ s: Salah, day: DayTimes, key: String, now: Date) -> some View {
+    private func row(_ s: Salah, day: DayTimes, key: String) -> some View {
         let t = day.time(s)
         let done = model.prayed(s, day: key)
         let started = t <= now
-        let isCurrent = PrayerTimesService.current(at: now, settings: model.settings) == s
+        let isCurrent = dayOffset == 0 && PrayerTimesService.current(at: now, settings: model.settings) == s
+        let missed = done == nil && now >= PrayerTimesService.endTime(s, day: day, settings: model.settings)
         return HStack(spacing: 12) {
             Image(systemName: s.symbol)
                 .frame(width: 28)
                 .foregroundStyle(isCurrent ? Theme.gold : Theme.brand)
             VStack(alignment: .leading, spacing: 2) {
-                Text(s.name(on: now)).font(.body.weight(isCurrent ? .bold : .regular))
-                if let iq = model.iqama(s, on: now) {
+                Text(s.name(on: date)).font(.body.weight(isCurrent ? .bold : .regular))
+                if let done {
+                    Text(done.name).font(.caption).foregroundStyle(done == .late ? .purple : .secondary)
+                } else if missed {
+                    Text("فاتت — اضغط لتسجيلها قضاءً").font(.caption).foregroundStyle(.red)
+                } else if dayOffset == 0, let iq = model.iqama(s, on: date) {
                     Text("الإقامة \(Format.time(iq))").font(.caption).foregroundStyle(.secondary)
                 }
             }
@@ -126,12 +144,12 @@ struct TodayView: View {
                 if done != nil {
                     model.unmark(s, day: key)
                 } else {
-                    markTarget = s
+                    target = model.markTarget(s, day: key, now: now)
                 }
             } label: {
-                Image(systemName: done == nil ? "circle" : (done == .mosque ? "building.columns.circle.fill" : "checkmark.circle.fill"))
+                Image(systemName: done?.symbol ?? (missed ? "exclamationmark.circle" : "circle"))
                     .font(.title2)
-                    .foregroundStyle(done == nil ? Color.secondary : Theme.brand)
+                    .foregroundStyle(done == .late ? Color.purple : done != nil ? Theme.brand : missed ? Color.red : Color.secondary)
             }
             .disabled(!started && done == nil)
             .opacity(!started && done == nil ? 0.3 : 1)
