@@ -1,0 +1,23 @@
+feature,area,priority,original,clone,notes
+Prayer times by location,times,must,yes,yes,Adhan lib; 12 methods
+Adhan notifications,notifications,must,yes,yes,time-sensitive
+Per-prayer adhan sound,notifications,could,yes,no,default sound only
+Reliable Fajr alarm,notifications,could,yes,no,
+App blocker at prayer time,lock,must,yes,yes,FamilyControls + DeviceActivity
+Unlock when prayer logged,lock,must,yes,yes,
+Lock at iqama of home mosque,lock,should,no,yes,added
+Emergency unlock,lock,should,unknown,yes,hold 3s; counted
+Custom shield screen,lock,must,yes,yes,Arabic
+Prayer tracker,tracking,must,yes,yes,home/mosque
+Streak,tracking,must,yes,yes,
+Weekly/monthly stats,stats,should,yes,yes,
+Nearest mosques,mosque,must,no,yes,MapKit search; added
+Iqama times per mosque,mosque,must,no,yes,offsets; added
+Onboarding,shell,must,yes,yes,
+Arabic UI,shell,must,yes,yes,Arabic only
+Other languages,shell,skip,yes,no,user wants Arabic only
+Quran player,content,skip,yes,no,out of scope
+Articles,content,skip,yes,no,their content
+Circles,social,skip,yes,no,needs backend; personal app
+Pro subscription,monetization,skip,yes,no,personal app
+Chrome extension,platform,skip,yes,no,

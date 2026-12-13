@@ -1,0 +1,108 @@
+import SwiftUI
+import UIKit
+
+enum Theme {
+    static let brand = Color(red: 0.05, green: 0.42, blue: 0.33)
+    static let deep = Color(red: 0.02, green: 0.18, blue: 0.14)
+    static let gold = Color(red: 0.85, green: 0.69, blue: 0.33)
+
+    static var headerGradient: LinearGradient {
+        LinearGradient(colors: [deep, brand], startPoint: .topLeading, endPoint: .bottomTrailing)
+    }
+}
+
+/// زر يجب الضغط عليه مطوّلاً (لمنع الفتح بالخطأ)
+struct HoldButton: View {
+    let title: String
+    var seconds: Double = 3
+    var color: Color = .red
+    let action: () -> Void
+
+    @State private var progress: CGFloat = 0
+
+    var body: some View {
+        Text(title)
+            .font(.subheadline.weight(.semibold))
+            .foregroundStyle(color)
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 12)
+            .background(alignment: .leading) {
+                GeometryReader { g in
+                    Rectangle().fill(color.opacity(0.25)).frame(width: g.size.width * progress)
+                }
+            }
+            .background(color.opacity(0.08))
+            .clipShape(Capsule())
+            .contentShape(Capsule())
+            .onLongPressGesture(minimumDuration: seconds, pressing: { pressing in
+                if pressing {
+                    withAnimation(.linear(duration: seconds)) { progress = 1 }
+                } else {
+                    withAnimation(.easeOut(duration: 0.2)) { progress = 0 }
+                }
+            }, perform: {
+                UINotificationFeedbackGenerator().notificationOccurred(.success)
+                action()
+                progress = 0
+            })
+    }
+}
+
+struct Card<Content: View>: View {
+    @ViewBuilder var content: Content
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) { content }
+            .padding(16)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Color(.secondarySystemGroupedBackground))
+            .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+    }
+}
+
+/// شريط يظهر عندما تكون التطبيقات مقفلة الآن
+struct ActiveLockBanner: View {
+    @Environment(AppModel.self) private var model
+    let lock: ActiveLock
+    @State private var askWhere = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                Image(systemName: "lock.fill").foregroundStyle(Theme.gold)
+                Text(lock.isTest ? "تجربة القفل مفعّلة" : "التطبيقات مقفلة لصلاة \(lock.salah.name(on: DayKey.date(lock.day) ?? Date()))")
+                    .font(.headline)
+                    .foregroundStyle(.white)
+            }
+            Text(lock.isTest ? "افتح أحد التطبيقات المقفلة لترى شاشة القفل." : "قم فصلِّ، ثم سجّل صلاتك هنا لتعود التطبيقات.")
+                .font(.subheadline)
+                .foregroundStyle(.white.opacity(0.8))
+
+            Button {
+                if lock.isTest { model.emergencyUnlock() } else { askWhere = true }
+            } label: {
+                Text(lock.isTest ? "إنهاء التجربة" : "صلّيت ✓")
+                    .font(.headline)
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 12)
+                    .background(Theme.gold)
+                    .foregroundStyle(.black)
+                    .clipShape(Capsule())
+            }
+
+            if !lock.isTest {
+                HoldButton(title: "فك طارئ (اضغط مطوّلاً ٣ ثوانٍ)", color: .white) {
+                    model.emergencyUnlock()
+                }
+            }
+        }
+        .padding(16)
+        .background(Theme.headerGradient)
+        .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .confirmationDialog("أين صلّيت؟", isPresented: $askWhere, titleVisibility: .visible) {
+            Button("في المسجد") { model.markPrayed(lock.salah, day: lock.day, at: .mosque) }
+            Button("في البيت / العمل") { model.markPrayed(lock.salah, day: lock.day, at: .home) }
+            Button("إلغاء", role: .cancel) {}
+        }
+    }
+}
