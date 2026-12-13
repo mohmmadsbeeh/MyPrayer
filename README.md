@@ -38,7 +38,7 @@
 
 ```bash
 brew install xcodegen
-git clone https://github.com/<you>/MyPrayer.git && cd MyPrayer
+git clone https://github.com/mohmmadsbeeh/MyPrayer.git && cd MyPrayer
 ```
 
 1. افتح `project.yml` وعدّل:
