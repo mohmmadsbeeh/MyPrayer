@@ -46,6 +46,6 @@ final class MosqueFinder {
             }
         }
         results = Array(found.sorted { $0.distance < $1.distance }.prefix(30))
-        if results.isEmpty { errorMessage = "لم نجد مساجد قريبة. تأكد من الاتصال بالإنترنت." }
+        if results.isEmpty { errorMessage = String(localized: "لم نجد مساجد قريبة. تأكد من الاتصال بالإنترنت.") }
     }
 }

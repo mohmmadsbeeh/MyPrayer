@@ -6,6 +6,14 @@ enum AppGroup {
     static let id: String =
         (Bundle.main.object(forInfoDictionaryKey: "AppGroupID") as? String) ?? "group.com.myprayer.shared"
     static let defaults: UserDefaults = UserDefaults(suiteName: id) ?? .standard
+    static var container: URL? { FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: id) }
+
+    /// مجلد الأصوات المشترك: iOS يبحث فيه عن أصوات الإشعارات
+    static var soundsFolder: URL? {
+        guard let base = container?.appendingPathComponent("Library/Sounds", isDirectory: true) else { return nil }
+        try? FileManager.default.createDirectory(at: base, withIntermediateDirectories: true)
+        return base
+    }
 }
 
 // MARK: - Salah
@@ -17,17 +25,19 @@ enum Salah: String, CaseIterable, Codable, Identifiable, Hashable {
 
     var name: String {
         switch self {
-        case .fajr: return "الفجر"
-        case .dhuhr: return "الظهر"
-        case .asr: return "العصر"
-        case .maghrib: return "المغرب"
-        case .isha: return "العشاء"
+        case .fajr: return String(localized: "الفجر")
+        case .dhuhr: return String(localized: "الظهر")
+        case .asr: return String(localized: "العصر")
+        case .maghrib: return String(localized: "المغرب")
+        case .isha: return String(localized: "العشاء")
         }
     }
 
     /// يعرض "الجمعة" بدل "الظهر" يوم الجمعة
     func name(on date: Date) -> String {
-        if self == .dhuhr, Calendar.current.component(.weekday, from: date) == 6 { return "الجمعة" }
+        if self == .dhuhr, Calendar(identifier: .gregorian).component(.weekday, from: date) == 6 {
+            return String(localized: "الجمعة")
+        }
         return name
     }
 
@@ -52,7 +62,7 @@ enum Salah: String, CaseIterable, Codable, Identifiable, Hashable {
     }
 }
 
-// MARK: - Settings
+// MARK: - Settings enums
 
 enum CalcMethod: String, Codable, CaseIterable, Identifiable {
     case turkey, ummAlQura, muslimWorldLeague, egyptian, karachi, dubai,
@@ -62,18 +72,18 @@ enum CalcMethod: String, Codable, CaseIterable, Identifiable {
 
     var name: String {
         switch self {
-        case .turkey: return "رئاسة الشؤون الدينية التركية"
-        case .ummAlQura: return "أم القرى (مكة)"
-        case .muslimWorldLeague: return "رابطة العالم الإسلامي"
-        case .egyptian: return "الهيئة المصرية العامة للمساحة"
-        case .karachi: return "جامعة العلوم الإسلامية، كراتشي"
-        case .dubai: return "دبي"
-        case .kuwait: return "الكويت"
-        case .qatar: return "قطر"
-        case .singapore: return "سنغافورة"
-        case .northAmerica: return "أمريكا الشمالية (ISNA)"
-        case .moonsightingCommittee: return "لجنة رؤية الهلال"
-        case .tehran: return "طهران"
+        case .turkey: return String(localized: "رئاسة الشؤون الدينية التركية")
+        case .ummAlQura: return String(localized: "أم القرى (مكة)")
+        case .muslimWorldLeague: return String(localized: "رابطة العالم الإسلامي")
+        case .egyptian: return String(localized: "الهيئة المصرية العامة للمساحة")
+        case .karachi: return String(localized: "جامعة العلوم الإسلامية، كراتشي")
+        case .dubai: return String(localized: "دبي")
+        case .kuwait: return String(localized: "الكويت")
+        case .qatar: return String(localized: "قطر")
+        case .singapore: return String(localized: "سنغافورة")
+        case .northAmerica: return String(localized: "أمريكا الشمالية (ISNA)")
+        case .moonsightingCommittee: return String(localized: "لجنة رؤية الهلال")
+        case .tehran: return String(localized: "طهران")
         }
     }
 }
@@ -81,51 +91,100 @@ enum CalcMethod: String, Codable, CaseIterable, Identifiable {
 enum LockTrigger: String, Codable, CaseIterable, Identifiable {
     case adhan, iqama
     var id: String { rawValue }
-    var name: String { self == .adhan ? "عند الأذان" : "عند إقامة مسجدي" }
+    var name: String { self == .adhan ? String(localized: "عند الأذان") : String(localized: "عند إقامة مسجدي") }
 }
 
+/// قاعدة خطوط العرض العليا (حين لا يغيب الشفق صيفاً)
+enum HighLatRule: String, Codable, CaseIterable, Identifiable {
+    case automatic, middleOfTheNight, seventhOfTheNight, twilightAngle
+    var id: String { rawValue }
+    var name: String {
+        switch self {
+        case .automatic: return String(localized: "تلقائي (حسب الموقع)")
+        case .middleOfTheNight: return String(localized: "منتصف الليل")
+        case .seventhOfTheNight: return String(localized: "سُبع الليل")
+        case .twilightAngle: return String(localized: "زاوية الشفق")
+        }
+    }
+}
+
+// MARK: - Settings
+
 struct AppSettings: Codable, Equatable {
+    // الموقع
     var latitude: Double?
     var longitude: Double?
     var placeName: String = ""
+    var manualLocation: Bool = false
+
+    // الحساب
     var method: CalcMethod = .turkey
     var hanafiAsr: Bool = false
+    var highLatRule: HighLatRule = .automatic
+    /// تعديل يدوي لكل أذان بالدقائق (لمطابقة جدول المسجد)
+    var adhanAdjust: [String: Int] = [:]
+    /// تعديل التاريخ الهجري بالأيام (رؤية الهلال المحلية)
+    var hijriAdjust: Int = 0
 
+    // التنبيهات
     var notificationsEnabled: Bool = true
+    var adhanNotify: Set<Salah> = Set(Salah.allCases)
+    var iqamaNotify: Bool = true
     var iqamaReminderMinutes: Int = 10
+    var preAdhanMinutes: Int = 0
+    /// اسم ملف الصوت لكل صلاة داخل مجلد الأصوات (فارغ = الصوت الافتراضي)
+    var adhanSound: [String: String] = [:]
+    var fajrAlarm: Bool = false
+    var fajrAlarmRepeats: Int = 3
 
+    // القفل
     var lockEnabled: Bool = false
     var lockTrigger: LockTrigger = .adhan
     var lockDelayMinutes: Int = 0
     /// 0 = يبقى القفل حتى تسجّل الصلاة
     var autoUnlockMinutes: Int = 60
     var lockedPrayers: Set<Salah> = Set(Salah.allCases)
+    /// أقصى عدد للفك الطارئ في اليوم (0 = بلا حد)
+    var emergencyDailyLimit: Int = 3
 
+    // عام
     var onboarded: Bool = false
-
-    /// تعديل يدوي لكل أذان بالدقائق (لمطابقة جدول المسجد)
-    var adhanAdjust: [String: Int] = [:]
+    var iCloudSync: Bool = true
+    var liveActivity: Bool = false
 
     init() {}
 
-    // فك ترميز متسامح: الحقول الجديدة لا تمسح الإعدادات القديمة
+    // فك ترميز متسامح: أي حقل جديد أو ناقص يأخذ قيمته الافتراضية
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         let d = AppSettings()
-        latitude = try c.decodeIfPresent(Double.self, forKey: .latitude)
-        longitude = try c.decodeIfPresent(Double.self, forKey: .longitude)
-        placeName = (try? c.decode(String.self, forKey: .placeName)) ?? d.placeName
-        method = (try? c.decode(CalcMethod.self, forKey: .method)) ?? d.method
-        hanafiAsr = (try? c.decode(Bool.self, forKey: .hanafiAsr)) ?? d.hanafiAsr
-        notificationsEnabled = (try? c.decode(Bool.self, forKey: .notificationsEnabled)) ?? d.notificationsEnabled
-        iqamaReminderMinutes = (try? c.decode(Int.self, forKey: .iqamaReminderMinutes)) ?? d.iqamaReminderMinutes
-        lockEnabled = (try? c.decode(Bool.self, forKey: .lockEnabled)) ?? d.lockEnabled
-        lockTrigger = (try? c.decode(LockTrigger.self, forKey: .lockTrigger)) ?? d.lockTrigger
-        lockDelayMinutes = (try? c.decode(Int.self, forKey: .lockDelayMinutes)) ?? d.lockDelayMinutes
-        autoUnlockMinutes = (try? c.decode(Int.self, forKey: .autoUnlockMinutes)) ?? d.autoUnlockMinutes
-        lockedPrayers = (try? c.decode(Set<Salah>.self, forKey: .lockedPrayers)) ?? d.lockedPrayers
-        onboarded = (try? c.decode(Bool.self, forKey: .onboarded)) ?? d.onboarded
-        adhanAdjust = (try? c.decode([String: Int].self, forKey: .adhanAdjust)) ?? d.adhanAdjust
+        func v<T: Decodable>(_ k: CodingKeys, _ def: T) -> T { (try? c.decode(T.self, forKey: k)) ?? def }
+        latitude = try? c.decode(Double.self, forKey: .latitude)
+        longitude = try? c.decode(Double.self, forKey: .longitude)
+        placeName = v(.placeName, d.placeName)
+        manualLocation = v(.manualLocation, d.manualLocation)
+        method = v(.method, d.method)
+        hanafiAsr = v(.hanafiAsr, d.hanafiAsr)
+        highLatRule = v(.highLatRule, d.highLatRule)
+        adhanAdjust = v(.adhanAdjust, d.adhanAdjust)
+        hijriAdjust = v(.hijriAdjust, d.hijriAdjust)
+        notificationsEnabled = v(.notificationsEnabled, d.notificationsEnabled)
+        adhanNotify = v(.adhanNotify, d.adhanNotify)
+        iqamaNotify = v(.iqamaNotify, d.iqamaNotify)
+        iqamaReminderMinutes = v(.iqamaReminderMinutes, d.iqamaReminderMinutes)
+        preAdhanMinutes = v(.preAdhanMinutes, d.preAdhanMinutes)
+        adhanSound = v(.adhanSound, d.adhanSound)
+        fajrAlarm = v(.fajrAlarm, d.fajrAlarm)
+        fajrAlarmRepeats = v(.fajrAlarmRepeats, d.fajrAlarmRepeats)
+        lockEnabled = v(.lockEnabled, d.lockEnabled)
+        lockTrigger = v(.lockTrigger, d.lockTrigger)
+        lockDelayMinutes = v(.lockDelayMinutes, d.lockDelayMinutes)
+        autoUnlockMinutes = v(.autoUnlockMinutes, d.autoUnlockMinutes)
+        lockedPrayers = v(.lockedPrayers, d.lockedPrayers)
+        emergencyDailyLimit = v(.emergencyDailyLimit, d.emergencyDailyLimit)
+        onboarded = v(.onboarded, d.onboarded)
+        iCloudSync = v(.iCloudSync, d.iCloudSync)
+        liveActivity = v(.liveActivity, d.liveActivity)
     }
 
     var hasLocation: Bool { latitude != nil && longitude != nil }
@@ -142,12 +201,16 @@ struct Mosque: Codable, Equatable {
     var phone: String?
     /// دقائق بين الأذان والإقامة لكل صلاة
     var iqamaOffsets: [String: Int] = Dictionary(uniqueKeysWithValues: Salah.allCases.map { ($0.rawValue, $0.defaultIqamaOffset) })
-
     /// وقت إقامة ثابت (دقائق منذ منتصف الليل) — يتقدّم على الإزاحة إن وُجد
     var iqamaFixed: [String: Int]?
 
     func offset(for s: Salah) -> Int { iqamaOffsets[s.rawValue] ?? s.defaultIqamaOffset }
     func fixedMinutes(for s: Salah) -> Int? { iqamaFixed?[s.rawValue] }
+
+    /// نفس المسجد تقريباً (أقل من 50 متراً)
+    func isSamePlace(latitude lat: Double, longitude lon: Double) -> Bool {
+        abs(latitude - lat) < 0.0005 && abs(longitude - lon) < 0.0005
+    }
 }
 
 // MARK: - Log
@@ -159,9 +222,9 @@ enum PrayedWhere: String, Codable, CaseIterable {
 
     var name: String {
         switch self {
-        case .mosque: return "في المسجد"
-        case .home: return "في البيت / العمل"
-        case .late: return "قضاء (بعد خروج الوقت)"
+        case .mosque: return String(localized: "في المسجد")
+        case .home: return String(localized: "في البيت / العمل")
+        case .late: return String(localized: "قضاء (بعد خروج الوقت)")
         }
     }
 
@@ -190,6 +253,16 @@ struct PrayerLog: Codable, Equatable {
 
     mutating func unmark(_ s: Salah, day: String) {
         days[day]?[s.rawValue] = nil
+        if days[day]?.isEmpty == true { days[day] = nil }
+    }
+
+    /// دمج سجلّين (للمزامنة): ما سُجّل في أي منهما يبقى، والتعارض يُحسم لصالح "self"
+    func merged(with other: PrayerLog) -> PrayerLog {
+        var out = other
+        for (day, entries) in days {
+            for (k, v) in entries { out.days[day, default: [:]][k] = v }
+        }
+        return out
     }
 }
 
@@ -200,15 +273,24 @@ struct ActiveLock: Codable, Equatable {
     var isTest: Bool = false
 }
 
+/// مفتاح اليوم بالتقويم الميلادي دائماً (حتى لو كان تقويم الجهاز هجرياً)
 enum DayKey {
+    static var calendar: Calendar {
+        var c = Calendar(identifier: .gregorian)
+        c.timeZone = .current
+        return c
+    }
+
     static func of(_ date: Date) -> String {
-        let c = Calendar.current.dateComponents([.year, .month, .day], from: date)
+        let c = calendar.dateComponents([.year, .month, .day], from: date)
         return String(format: "%04d-%02d-%02d", c.year ?? 0, c.month ?? 0, c.day ?? 0)
     }
 
     static func date(_ key: String) -> Date? {
         let p = key.split(separator: "-").compactMap { Int($0) }
         guard p.count == 3 else { return nil }
-        return Calendar.current.date(from: DateComponents(year: p[0], month: p[1], day: p[2]))
+        return calendar.date(from: DateComponents(year: p[0], month: p[1], day: p[2]))
     }
+
+    static func todayPrefix(_ date: Date = Date()) -> String { of(date) }
 }

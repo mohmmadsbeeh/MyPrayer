@@ -15,6 +15,8 @@ packages:
 settings:
   base:
     SWIFT_VERSION: "5.0"
+    SWIFT_EMIT_LOC_STRINGS: YES
+    LOCALIZATION_PREFERS_STRING_CATALOGS: YES
     # ضع هنا Team ID الخاص بحساب Apple Developer
     DEVELOPMENT_TEAM: ""
     CODE_SIGN_STYLE: Automatic
@@ -30,15 +32,16 @@ targets:
     platform: iOS
     sources:
       - App
-      - Shared/Core
-      - Shared/Scheduling
+      - Shared
+      - path: Resources
     dependencies:
       - package: Adhan
       - target: ActivityMonitor
       - target: ShieldConfig
       - target: ShieldAction
       - target: PrayerWidget
-    scheme: {}
+    scheme:
+      testTargets: [MyPrayerTests]
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.myprayer.app
@@ -48,8 +51,11 @@ targets:
       properties:
         CFBundleDisplayName: صلاتي
         CFBundleDevelopmentRegion: ar
-        CFBundleLocalizations: [ar]
+        CFBundleLocalizations: [ar, en, tr]
         AppGroupID: $(APP_GROUP_ID)
+        NSSupportsLiveActivities: true
+        BGTaskSchedulerPermittedIdentifiers: [com.myprayer.app.refresh]
+        UIBackgroundModes: [fetch]
         UILaunchScreen: {}
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
         NSLocationWhenInUseUsageDescription: نحتاج موقعك لحساب أوقات الصلاة بدقة وإيجاد أقرب مسجد إليك.
@@ -59,6 +65,7 @@ targets:
         com.apple.developer.family-controls: true
         com.apple.developer.usernotifications.time-sensitive: true
         com.apple.security.application-groups: [$(APP_GROUP_ID)]
+        com.apple.developer.ubiquity-kvstore-identifier: $(TeamIdentifierPrefix)$(CFBundleIdentifier)
 
   ActivityMonitor:
     type: app-extension
@@ -66,6 +73,7 @@ targets:
     sources:
       - Extensions/ActivityMonitor
       - Shared/Core
+      - path: Resources
       - Shared/Scheduling
     dependencies:
       - package: Adhan
@@ -92,6 +100,7 @@ targets:
     sources:
       - Extensions/ShieldConfig
       - Shared/Core
+      - path: Resources
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.myprayer.app.shieldconfig
@@ -115,6 +124,7 @@ targets:
     sources:
       - Extensions/ShieldAction
       - Shared/Core
+      - path: Resources
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.myprayer.app.shieldaction
@@ -138,7 +148,10 @@ targets:
     sources:
       - Extensions/PrayerWidget
       - Shared/Core
-      - Shared/Scheduling/PrayerTimesService.swift
+      - Shared/Scheduling
+      - Shared/Activity
+      - Shared/Intents
+      - path: Resources
     dependencies:
       - package: Adhan
     settings:
@@ -155,4 +168,19 @@ targets:
     entitlements:
       path: Extensions/PrayerWidget/PrayerWidget.entitlements
       properties:
+        com.apple.developer.family-controls: true
         com.apple.security.application-groups: [$(APP_GROUP_ID)]
+
+  MyPrayerTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - Tests
+    dependencies:
+      - target: MyPrayer
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.myprayer.app.tests
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_HOST: $(BUILT_PRODUCTS_DIR)/MyPrayer.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/MyPrayer
+        BUNDLE_LOADER: $(TEST_HOST)

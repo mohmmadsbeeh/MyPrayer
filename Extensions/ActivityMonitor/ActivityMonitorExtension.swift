@@ -1,7 +1,7 @@
 import DeviceActivity
 import Foundation
 
-/// يستدعيه النظام عند بداية ونهاية نافذة كل صلاة، حتى لو كان التطبيق مغلقاً.
+/// يستدعيه النظام عند بداية ونهاية نافذة كل صلاة (والنبضة اليومية)، حتى لو كان التطبيق مغلقاً.
 class ActivityMonitorExtension: DeviceActivityMonitor {
     override func intervalDidStart(for activity: DeviceActivityName) {
         super.intervalDidStart(for: activity)
@@ -9,6 +9,7 @@ class ActivityMonitorExtension: DeviceActivityMonitor {
             LockScheduler.beginLock(p.salah, day: p.day)
         }
         LockScheduler.reschedule()
+        NotificationScheduler.reschedule()
     }
 
     override func intervalDidEnd(for activity: DeviceActivityName) {

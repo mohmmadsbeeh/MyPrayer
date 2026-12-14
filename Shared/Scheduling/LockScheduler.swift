@@ -2,17 +2,14 @@ import Foundation
 import DeviceActivity
 import FamilyControls
 import ManagedSettings
+import WidgetKit
 
 extension ManagedSettingsStore.Name {
     static let salah = Self("salah")
 }
 
-/// يقفل التطبيقات المختارة عند وقت كل صلاة حتى تسجّل أنك صلّيت.
-///
-/// الفكرة: نسجّل عند Screen Time نافذة (DeviceActivitySchedule) لكل صلاة خلال الـ 24 ساعة القادمة.
-/// عند بدء النافذة تقوم إضافة ActivityMonitor بتفعيل الدرع، ثم تعيد جدولة النوافذ التالية،
-/// فتستمر السلسلة حتى لو لم تفتح التطبيق لأيام.
-struct LockWindow: Identifiable {
+/// نافذة قفل لصلاة واحدة
+struct LockWindow: Identifiable, Equatable {
     let salah: Salah
     let day: String
     let start: Date
@@ -20,9 +17,16 @@ struct LockWindow: Identifiable {
     var id: String { "\(day)|\(salah.rawValue)" }
 }
 
+/// يقفل التطبيقات المختارة عند وقت كل صلاة حتى تسجّل أنك صلّيت.
+///
+/// الفكرة: نسجّل عند Screen Time نافذة (DeviceActivitySchedule) لكل صلاة خلال الـ 24 ساعة القادمة.
+/// عند بدء النافذة تقوم إضافة ActivityMonitor بتفعيل الدرع، ثم تعيد جدولة النوافذ التالية،
+/// فتستمر السلسلة حتى لو لم تفتح التطبيق لأيام.
 enum LockScheduler {
     static let store = ManagedSettingsStore(named: .salah)
     private static let prefix = "salah"
+    /// نافذة يومية تعمل حتى مع إيقاف القفل: تجدّد التنبيهات والجدولة
+    static let heartbeat = DeviceActivityName("heartbeat")
 
     // MARK: Names
 
@@ -52,51 +56,78 @@ enum LockScheduler {
         return (start, start.addingTimeInterval(TimeInterval(minutes * 60)))
     }
 
-    /// النوافذ القادمة خلال 24 ساعة
-    static func upcomingWindows(now: Date = Date()) -> [LockWindow] {
-        let st = SharedStore.shared
-        let settings = st.settings
-        let mosque = st.mosque
-        var result: [LockWindow] = []
-        for offset in 0...1 {
-            guard let d = Calendar.current.date(byAdding: .day, value: offset, to: now),
-                  let day = PrayerTimesService.times(on: d, settings: settings) else { continue }
-            for s in Salah.allCases where settings.lockedPrayers.contains(s) {
-                let w = lockWindow(for: s, day: day, settings: settings, mosque: mosque)
-                if w.start > now, w.start < now.addingTimeInterval(24 * 3600) {
-                    result.append(LockWindow(salah: s, day: DayKey.of(day.date), start: w.start, end: w.end))
-                }
-            }
+    /// كل النوافذ التي تبدأ في يوم معيّن
+    static func windows(on date: Date, settings: AppSettings, mosque: Mosque?) -> [LockWindow] {
+        guard let day = PrayerTimesService.times(on: date, settings: settings) else { return [] }
+        return Salah.allCases.filter { settings.lockedPrayers.contains($0) }.map { s in
+            let w = lockWindow(for: s, day: day, settings: settings, mosque: mosque)
+            return LockWindow(salah: s, day: DayKey.of(day.date), start: w.start, end: w.end)
         }
-        return result.sorted { $0.start < $1.start }
+    }
+
+    /// النوافذ القادمة خلال 24 ساعة
+    static func upcomingWindows(now: Date = Date(), settings: AppSettings? = nil, mosque: Mosque?? = nil) -> [LockWindow] {
+        let st = SharedStore.shared
+        let settings = settings ?? st.settings
+        let mosque = mosque ?? st.mosque
+        let cal = DayKey.calendar
+        let horizon = now.addingTimeInterval(24 * 3600)
+        return (0...1)
+            .compactMap { cal.date(byAdding: .day, value: $0, to: now) }
+            .flatMap { windows(on: $0, settings: settings, mosque: mosque) }
+            .filter { $0.start > now && $0.start < horizon }
+            .sorted { $0.start < $1.start }
+    }
+
+    /// النافذة الجارية الآن (تشمل عشاء الأمس بعد منتصف الليل)
+    static func currentWindow(now: Date = Date(), settings: AppSettings, mosque: Mosque?) -> LockWindow? {
+        let cal = DayKey.calendar
+        return [-1, 0]
+            .compactMap { cal.date(byAdding: .day, value: $0, to: now) }
+            .flatMap { windows(on: $0, settings: settings, mosque: mosque) }
+            .filter { $0.start <= now && now < $0.end }
+            .max { $0.start < $1.start }
     }
 
     // MARK: Scheduling
+
+    private static func components(_ d: Date) -> DateComponents {
+        DayKey.calendar.dateComponents([.calendar, .timeZone, .year, .month, .day, .hour, .minute, .second], from: d)
+    }
 
     static func reschedule(now: Date = Date()) {
         let center = DeviceActivityCenter()
         let st = SharedStore.shared
         let settings = st.settings
 
-        var keep = Set<String>()
+        var keep: Set<String> = [heartbeat.rawValue]
         if let lock = st.activeLock { keep.insert(activityName(lock.salah, day: lock.day).rawValue) }
         let stale = center.activities.filter { !keep.contains($0.rawValue) }
         if !stale.isEmpty { center.stopMonitoring(stale) }
 
-        guard settings.lockEnabled, st.hasSelection,
-              AuthorizationCenter.shared.authorizationStatus == .approved else { return }
+        guard AuthorizationCenter.shared.authorizationStatus == .approved else { return }
 
-        let cal = Calendar.current
-        let fields: Set<Calendar.Component> = [.year, .month, .day, .hour, .minute, .second]
-        for w in upcomingWindows(now: now.addingTimeInterval(30)) {
+        // نبضة يومية (من 3:00 إلى 3:15) تُبقي التنبيهات مجدولة حتى لو لم يُفتح التطبيق
+        if !center.activities.contains(heartbeat) {
+            let hb = DeviceActivitySchedule(intervalStart: DateComponents(hour: 3, minute: 0),
+                                            intervalEnd: DateComponents(hour: 3, minute: 15),
+                                            repeats: true)
+            try? center.startMonitoring(heartbeat, during: hb)
+        }
+
+        guard settings.lockEnabled, st.hasSelection else { return }
+
+        for w in upcomingWindows(now: now.addingTimeInterval(30), settings: settings, mosque: st.mosque) {
             let name = activityName(w.salah, day: w.day)
             if keep.contains(name.rawValue) { continue }
-            let schedule = DeviceActivitySchedule(
-                intervalStart: cal.dateComponents(fields, from: w.start),
-                intervalEnd: cal.dateComponents(fields, from: w.end),
-                repeats: false
-            )
-            try? center.startMonitoring(name, during: schedule)
+            let schedule = DeviceActivitySchedule(intervalStart: components(w.start),
+                                                  intervalEnd: components(w.end),
+                                                  repeats: false)
+            do {
+                try center.startMonitoring(name, during: schedule)
+            } catch {
+                st.recordError("DeviceActivity \(name.rawValue): \(error)")
+            }
         }
     }
 
@@ -105,14 +136,8 @@ enum LockScheduler {
         let st = SharedStore.shared
         let settings = st.settings
         guard settings.lockEnabled, st.activeLock == nil,
-              let day = PrayerTimesService.times(on: now, settings: settings) else { return }
-        for s in Salah.allCases.reversed() where settings.lockedPrayers.contains(s) {
-            let w = lockWindow(for: s, day: day, settings: settings, mosque: st.mosque)
-            if w.start <= now {
-                if now < w.end { beginLock(s, day: DayKey.of(now)) }
-                return
-            }
-        }
+              let w = currentWindow(now: now, settings: settings, mosque: st.mosque) else { return }
+        beginLock(w.salah, day: w.day)
     }
 
     // MARK: Shield
@@ -124,6 +149,7 @@ enum LockScheduler {
         if st.emergencyUnlocks.contains(emergencyKey(s, day: day)) { return }
         st.activeLock = ActiveLock(salah: s, day: day, since: Date())
         applyShield()
+        WidgetCenter.shared.reloadAllTimelines()
     }
 
     static func endLock(_ s: Salah, day: String) {
@@ -145,5 +171,17 @@ enum LockScheduler {
     static func clearLock() {
         SharedStore.shared.activeLock = nil
         store.clearAllSettings()
+        WidgetCenter.shared.reloadAllTimelines()
+    }
+
+    /// تسجيل صلاة من أي مكان (التطبيق، الأداة، الإشعار) مع فك القفل
+    static func markPrayed(_ s: Salah, day: String, at place: PrayedWhere) {
+        let st = SharedStore.shared
+        st.updateLog { $0.mark(s, day: day, at: place) }
+        if let lock = st.activeLock, (lock.salah == s && lock.day == day) || lock.isTest {
+            clearLock()
+        }
+        if s == .fajr { NotificationScheduler.cancelFajrRepeats(day: day) }
+        WidgetCenter.shared.reloadAllTimelines()
     }
 }

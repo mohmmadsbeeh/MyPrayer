@@ -6,6 +6,7 @@ struct OnboardingView: View {
     @Environment(LocationProvider.self) private var location
     @State private var step = 0
     @State private var showPicker = false
+    @State private var showCity = false
     @State private var pickerSelection = FamilyActivitySelection()
 
     var body: some View {
@@ -21,6 +22,8 @@ struct OnboardingView: View {
                             .frame(width: i == step ? 22 : 8, height: 8)
                     }
                 }
+                .accessibilityElement()
+                .accessibilityLabel(Text("الخطوة \(step + 1) من ٥"))
             }
             .padding(24)
             .foregroundStyle(.white)
@@ -28,6 +31,7 @@ struct OnboardingView: View {
         }
         .familyActivityPicker(isPresented: $showPicker, selection: $pickerSelection)
         .onChange(of: pickerSelection) { _, new in model.setSelection(new) }
+        .sheet(isPresented: $showCity) { CitySearchView() }
     }
 
     @ViewBuilder
@@ -36,33 +40,38 @@ struct OnboardingView: View {
         case 0:
             page(icon: "moon.stars.fill",
                  title: "صلاتي",
-                 text: "صلِّ في وقتك. عند الأذان تُقفل التطبيقات التي تشغلك، ولا تُفتح حتى تصلي.") {
+                 text: Text("صلِّ في وقتك. عند الأذان تُقفل التطبيقات التي تشغلك، ولا تُفتح حتى تصلي.")) {
                 primary("ابدأ") { step = 1 }
             }
         case 1:
             page(icon: "location.fill",
                  title: "موقعك",
                  text: model.settings.hasLocation
-                    ? "تم تحديد موقعك: \(model.settings.placeName)"
-                    : "نحتاج موقعك لحساب أوقات الصلاة بدقة وإيجاد أقرب مسجد إليك.") {
+                    ? Text("تم تحديد موقعك: \(model.settings.placeName)")
+                    : Text("نحتاج موقعك لحساب أوقات الصلاة بدقة وإيجاد أقرب مسجد إليك.")) {
                 if model.settings.hasLocation {
                     primary("التالي") { step = 2 }
                 } else {
-                    primary(location.isLocating ? "جارٍ التحديد…" : "السماح بالموقع") { location.request() }
-                    if location.isDenied {
-                        Text("الموقع مرفوض. فعّله من الإعدادات > الخصوصية > خدمات الموقع.")
+                    if !location.isDenied {
+                        primary(location.isLocating ? "جارٍ التحديد…" : "السماح بالموقع") { location.request() }
+                    } else {
+                        Text("الموقع مرفوض. يمكنك اختيار مدينتك يدوياً، أو تفعيله من الإعدادات.")
                             .font(.footnote).multilineTextAlignment(.center)
                     }
+                    if location.failed {
+                        Text("تعذّر تحديد الموقع. جرّب مجدداً أو اختر مدينتك.")
+                            .font(.footnote).multilineTextAlignment(.center)
+                    }
+                    secondary("اختيار المدينة يدوياً") { showCity = true }
                 }
             }
         case 2:
             page(icon: "bell.badge.fill",
                  title: "التنبيهات",
-                 text: "تنبيه عند كل أذان، وتذكير قبل إقامة مسجدك.") {
+                 text: Text("تنبيه عند كل أذان، وتذكير قبل إقامة مسجدك.")) {
                 primary("السماح بالتنبيهات") {
                     Task {
-                        _ = await NotificationScheduler.requestPermission()
-                        model.refresh()
+                        await model.requestNotifications()
                         step = 3
                     }
                 }
@@ -71,7 +80,7 @@ struct OnboardingView: View {
         case 3:
             page(icon: "lock.shield.fill",
                  title: "قفل التطبيقات",
-                 text: "اسمح لصلاتي باستخدام «مدة استخدام الجهاز» ثم اختر التطبيقات التي تُقفل وقت الصلاة.") {
+                 text: Text("اسمح لصلاتي باستخدام «مدة استخدام الجهاز» ثم اختر التطبيقات التي تُقفل وقت الصلاة.")) {
                 if model.screenTimeStatus != .approved {
                     primary("السماح بمدة استخدام الجهاز") { Task { await model.requestScreenTime() } }
                 } else {
@@ -92,20 +101,21 @@ struct OnboardingView: View {
         default:
             page(icon: "checkmark.seal.fill",
                  title: "جاهز",
-                 text: "يمكنك اختيار مسجدك من تبويب «مسجدي» لمعرفة أوقات الإقامة.") {
+                 text: Text("يمكنك اختيار مسجدك من تبويب «مسجدي» لمعرفة أوقات الإقامة.")) {
                 primary("ابدأ") { model.update { $0.onboarded = true } }
             }
         }
     }
 
-    private func page<Actions: View>(icon: String, title: String, text: String,
+    private func page<Actions: View>(icon: String, title: LocalizedStringKey, text: Text,
                                      @ViewBuilder actions: () -> Actions) -> some View {
         VStack(spacing: 20) {
             Image(systemName: icon)
                 .font(.system(size: 72))
                 .foregroundStyle(Theme.gold)
+                .accessibilityHidden(true)
             Text(title).font(.largeTitle.bold())
-            Text(text)
+            text
                 .font(.body)
                 .multilineTextAlignment(.center)
                 .foregroundStyle(.white.opacity(0.85))
@@ -113,7 +123,7 @@ struct OnboardingView: View {
         }
     }
 
-    private func primary(_ title: String, _ action: @escaping () -> Void) -> some View {
+    private func primary(_ title: LocalizedStringKey, _ action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Text(title).font(.headline)
                 .frame(maxWidth: .infinity).padding(.vertical, 14)
@@ -122,7 +132,7 @@ struct OnboardingView: View {
         }
     }
 
-    private func secondary(_ title: String, _ action: @escaping () -> Void) -> some View {
-        Button(title, action: action).foregroundStyle(.white.opacity(0.9))
+    private func secondary(_ title: LocalizedStringKey, _ action: @escaping () -> Void) -> some View {
+        Button(action: action) { Text(title) }.foregroundStyle(.white.opacity(0.9))
     }
 }

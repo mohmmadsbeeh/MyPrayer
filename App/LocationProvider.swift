@@ -7,6 +7,7 @@ final class LocationProvider: NSObject, CLLocationManagerDelegate {
     var status: CLAuthorizationStatus
     var lastLocation: CLLocation?
     var isLocating = false
+    var failed = false
     var onUpdate: ((CLLocation) -> Void)?
 
     override init() {
@@ -23,6 +24,7 @@ final class LocationProvider: NSObject, CLLocationManagerDelegate {
             manager.requestWhenInUseAuthorization()
         } else if !isDenied {
             isLocating = true
+            failed = false
             manager.requestLocation()
         }
     }
@@ -44,5 +46,6 @@ final class LocationProvider: NSObject, CLLocationManagerDelegate {
 
     func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) {
         isLocating = false
+        failed = true
     }
 }

@@ -54,7 +54,9 @@ struct ImportTimetableView: View {
                     } header: {
                         Text("مسجدك")
                     } footer: {
-                        Text("لم تختر مسجداً بعد؛ سيُحفظ بهذا الاسم مع موقعك الحالي.")
+                        Text(model.settings.hasLocation
+                             ? "لم تختر مسجداً بعد؛ سيُحفظ بهذا الاسم في موقعك الحالي. يمكنك اختياره من الخريطة لاحقاً."
+                             : "حدّد موقعك أولاً من الإعدادات، أو اختر مسجدك من القائمة، قبل الحفظ.")
                     }
                 }
 
@@ -79,6 +81,7 @@ struct ImportTimetableView: View {
                         } label: {
                             Text("حفظ").font(.headline).frame(maxWidth: .infinity)
                         }
+                        .disabled(model.mosque == nil && !model.settings.hasLocation)
                     }
 
                     Section {
@@ -154,9 +157,9 @@ struct ImportTimetableView: View {
 
     private var adjustSummary: String {
         let a = adjustments.filter { $0.value != 0 }
-        if a.isEmpty { return "أوقات الأذان في الصورة مطابقة للحساب." }
+        if a.isEmpty { return String(localized: "أوقات الأذان في الصورة مطابقة للحساب.") }
         let parts = Salah.allCases.compactMap { s in a[s].map { "\(s.name) \($0 > 0 ? "+" : "")\($0)" } }
-        return "سيُعدَّل الأذان بالدقائق: " + parts.joined(separator: "، ")
+        return String(localized: "سيُعدَّل الأذان بالدقائق: ") + parts.joined(separator: "، ")
     }
 
     // MARK: Actions
@@ -167,7 +170,7 @@ struct ImportTimetableView: View {
         defer { isReading = false }
         guard let data = try? await item.loadTransferable(type: Data.self),
               let image = UIImage(data: data) else {
-            errorMessage = "تعذّر فتح الصورة."
+            errorMessage = String(localized: "تعذّر فتح الصورة.")
             return
         }
         do {
@@ -179,7 +182,11 @@ struct ImportTimetableView: View {
                 var d = Draft()
                 d.adhan = row.adhan
                 let adhanMin = row.adhan ?? base.map { TimetableImporter.minutes(of: $0.time(s)) }
-                if let iq = row.iqama {
+                if row.iqama == nil, let off = row.iqamaOffset {
+                    // الجدول يكتب "+10" فقط بدون وقت
+                    d.hasIqama = true
+                    d.offset = off
+                } else if let iq = row.iqama {
                     d.hasIqama = true
                     d.fixed = iq
                     if let off = row.iqamaOffset {
@@ -196,21 +203,21 @@ struct ImportTimetableView: View {
             }
             drafts = new
             if new.isEmpty {
-                errorMessage = "لم نتمكن من قراءة أوقات الصلاة. جرّب صورة أوضح تظهر فيها أسماء الصلوات والأوقات."
+                errorMessage = String(localized: "لم نتمكن من قراءة أوقات الصلاة. جرّب صورة أوضح تظهر فيها أسماء الصلوات والأوقات.")
             } else if new.count < 5 {
-                errorMessage = "قرأنا \(new.count) من ٥ صلوات فقط. راجع النتائج قبل الحفظ."
+                errorMessage = String(localized: "قرأنا \(new.count) من ٥ صلوات فقط. راجع النتائج قبل الحفظ.")
             }
         } catch {
-            errorMessage = "فشلت القراءة: \(error.localizedDescription)"
+            errorMessage = String(localized: "فشلت القراءة: \(error.localizedDescription)")
         }
     }
 
     private func save() {
         if model.mosque == nil {
+            guard let lat = model.settings.latitude, let lon = model.settings.longitude else { return }
             let name = mosqueName.trimmingCharacters(in: .whitespaces)
-            model.setMosque(Mosque(name: name.isEmpty ? "مسجدي" : name,
-                                   latitude: model.settings.latitude ?? 0,
-                                   longitude: model.settings.longitude ?? 0))
+            model.setMosque(Mosque(name: name.isEmpty ? String(localized: "مسجدي") : name,
+                                   latitude: lat, longitude: lon))
         }
         for (s, d) in drafts where d.include && d.hasIqama {
             if d.useFixed {

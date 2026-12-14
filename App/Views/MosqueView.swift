@@ -69,18 +69,18 @@ struct MosqueView: View {
             .navigationTitle("مسجدي")
             .toolbar {
                 Button { Task { await search() } } label: { Image(systemName: "arrow.clockwise") }
+                    .accessibilityLabel(Text("تحديث المساجد القريبة"))
             }
             .task { if finder.results.isEmpty { await search() } }
             .sheet(isPresented: $showImport) {
                 ImportTimetableView()
-                    .environment(\.layoutDirection, .rightToLeft)
             }
             .confirmationDialog(selected?.name ?? "", isPresented: Binding(get: { selected != nil }, set: { if !$0 { selected = nil } }),
                                 titleVisibility: .visible) {
                 if let r = selected {
                     Button("اجعله مسجدي") {
-                        model.setMosque(Mosque(name: r.name, latitude: r.coordinate.latitude,
-                                               longitude: r.coordinate.longitude, phone: r.phone))
+                        model.chooseMosque(name: r.name, latitude: r.coordinate.latitude,
+                                           longitude: r.coordinate.longitude, phone: r.phone)
                     }
                     Button("الاتجاهات") {
                         r.mapItem.openInMaps(launchOptions: [MKLaunchOptionsDirectionsModeKey: MKLaunchOptionsDirectionsModeWalking])
@@ -93,7 +93,7 @@ struct MosqueView: View {
 
     private func search() async {
         guard let loc = model.userLocation else {
-            finder.errorMessage = "حدّد موقعك أولاً من الإعدادات."
+            finder.errorMessage = String(localized: "حدّد موقعك أولاً من الإعدادات.")
             return
         }
         await finder.search(near: loc)

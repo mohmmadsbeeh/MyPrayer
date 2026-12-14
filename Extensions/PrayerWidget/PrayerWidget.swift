@@ -1,3 +1,5 @@
+import ActivityKit
+import AppIntents
 import SwiftUI
 import WidgetKit
 
@@ -12,6 +14,9 @@ struct PrayerEntry: TimelineEntry {
     let prayed: [Salah: PrayedWhere]
     let place: String
     let isLocked: Bool
+    let hijriAdjust: Int
+    /// الصلاة الحالية التي لم تُسجَّل بعد (لزر «صلّيت»)
+    let pending: (salah: Salah, day: String)?
 }
 
 struct PrayerProvider: TimelineProvider {
@@ -46,33 +51,32 @@ struct PrayerProvider: TimelineProvider {
         for (k, v) in st.log.days[DayKey.of(date)] ?? [:] {
             if let s = Salah(rawValue: k) { prayed[s] = v }
         }
+        let today = PrayerTimesService.times(on: date, settings: settings)
+        var pending: (Salah, String)?
+        if let cur = PrayerTimesService.current(at: date, settings: settings) {
+            let key = DayKey.of(date)
+            if st.log.prayed(cur, day: key) == nil { pending = (cur, key) }
+        }
         return PrayerEntry(date: date,
-                           day: PrayerTimesService.times(on: date, settings: settings),
+                           day: today,
                            nextSalah: next?.salah,
                            nextTime: next?.time,
                            current: PrayerTimesService.current(at: date, settings: settings),
                            prayed: prayed,
                            place: settings.placeName,
-                           isLocked: st.activeLock != nil)
+                           isLocked: st.activeLock != nil,
+                           hijriAdjust: settings.hijriAdjust,
+                           pending: pending)
     }
 }
 
 // MARK: - Style
 
 private enum WTheme {
-    static let brand = Color(red: 0.05, green: 0.42, blue: 0.33)
-    static let deep = Color(red: 0.02, green: 0.18, blue: 0.14)
-    static let gold = Color(red: 0.85, green: 0.69, blue: 0.33)
-    static var gradient: LinearGradient {
-        LinearGradient(colors: [deep, brand], startPoint: .topLeading, endPoint: .bottomTrailing)
-    }
-
-    static func short(_ d: Date) -> String {
-        let f = DateFormatter()
-        f.locale = Format.arabic
-        f.dateFormat = "h:mm"
-        return f.string(from: d)
-    }
+    static let brand = Theme.brand
+    static let gold = Theme.gold
+    static var gradient: LinearGradient { Theme.headerGradient }
+    static func short(_ d: Date) -> String { Format.shortTime(d) }
 }
 
 // MARK: - Views
@@ -92,8 +96,6 @@ struct PrayerWidgetView: View {
             default: rectangular
             }
         }
-        .environment(\.layoutDirection, .rightToLeft)
-        .environment(\.locale, Format.arabic)
     }
 
     // MARK: Home screen
@@ -133,7 +135,8 @@ struct PrayerWidgetView: View {
                         .foregroundStyle(WTheme.gold)
                 }
                 Spacer(minLength: 0)
-                if !entry.place.isEmpty {
+                prayedButton
+                if !entry.place.isEmpty && entry.pending == nil {
                     Label(entry.place, systemImage: "location.fill")
                         .font(.caption2).lineLimit(1).foregroundStyle(.white.opacity(0.7))
                 }
@@ -151,7 +154,7 @@ struct PrayerWidgetView: View {
             HStack {
                 VStack(alignment: .leading) {
                     Text(Format.gregorian(entry.date)).font(.subheadline)
-                    Text(Format.hijri(entry.date)).font(.caption).foregroundStyle(.white.opacity(0.7))
+                    Text(Format.hijri(entry.date, adjust: entry.hijriAdjust)).font(.caption).foregroundStyle(.white.opacity(0.7))
                 }
                 Spacer()
                 if entry.isLocked { Label("مقفل", systemImage: "lock.fill").font(.caption).foregroundStyle(WTheme.gold) }
@@ -166,6 +169,7 @@ struct PrayerWidgetView: View {
             Divider().overlay(.white.opacity(0.3))
             list(compact: false)
             Spacer(minLength: 0)
+            prayedButton
         }
         .foregroundStyle(.white)
         .containerBackground(for: .widget) { WTheme.gradient }
@@ -203,6 +207,22 @@ struct PrayerWidgetView: View {
                     .padding(.horizontal, 6)
                 }
             }
+        }
+    }
+
+    /// زر تفاعلي: يسجّل الصلاة الحالية ويفك القفل دون فتح التطبيق
+    @ViewBuilder
+    private var prayedButton: some View {
+        if let p = entry.pending {
+            Button(intent: MarkPrayedIntent(salah: p.salah, day: p.day)) {
+                Label("صلّيت \(p.salah.name)", systemImage: "checkmark.circle.fill")
+                    .font(.caption.bold())
+                    .frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.plain)
+            .padding(.vertical, 6)
+            .background(WTheme.gold.opacity(0.9), in: Capsule())
+            .foregroundStyle(Theme.deep)
         }
     }
 
@@ -278,9 +298,65 @@ struct PrayerTimesWidget: Widget {
     }
 }
 
+// MARK: - Live Activity
+
+struct PrayerLiveActivity: Widget {
+    var body: some WidgetConfiguration {
+        ActivityConfiguration(for: PrayerActivityAttributes.self) { context in
+            let st = context.state
+            HStack(spacing: 12) {
+                Image(systemName: st.locked ? "lock.fill" : (Salah(rawValue: st.salahRaw)?.symbol ?? "moon.stars.fill"))
+                    .font(.title2)
+                    .foregroundStyle(Theme.gold)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(st.title).font(.headline)
+                    Text(Format.time(st.time)).font(.caption).foregroundStyle(.white.opacity(0.7))
+                }
+                Spacer()
+                if st.locked {
+                    Text("صلِّ لفك القفل").font(.caption.bold())
+                } else {
+                    Text(st.time, style: .timer).font(.title2.monospacedDigit().bold())
+                        .multilineTextAlignment(.trailing)
+                }
+            }
+            .padding()
+            .foregroundStyle(.white)
+            .activityBackgroundTint(Theme.deep)
+            .activitySystemActionForegroundColor(.white)
+        } dynamicIsland: { context in
+            let st = context.state
+            let icon = st.locked ? "lock.fill" : (Salah(rawValue: st.salahRaw)?.symbol ?? "moon.stars.fill")
+            return DynamicIsland {
+                DynamicIslandExpandedRegion(.leading) {
+                    Label(st.title, systemImage: icon).foregroundStyle(Theme.gold)
+                }
+                DynamicIslandExpandedRegion(.trailing) {
+                    if st.locked {
+                        Text(Format.time(st.time))
+                    } else {
+                        Text(st.time, style: .timer).monospacedDigit().multilineTextAlignment(.trailing)
+                    }
+                }
+            } compactLeading: {
+                Image(systemName: icon).foregroundStyle(Theme.gold)
+            } compactTrailing: {
+                if st.locked {
+                    Image(systemName: "lock.fill")
+                } else {
+                    Text(st.time, style: .timer).monospacedDigit().frame(maxWidth: 52)
+                }
+            } minimal: {
+                Image(systemName: icon).foregroundStyle(Theme.gold)
+            }
+        }
+    }
+}
+
 @main
 struct PrayerWidgetBundle: WidgetBundle {
     var body: some Widget {
         PrayerTimesWidget()
+        PrayerLiveActivity()
     }
 }

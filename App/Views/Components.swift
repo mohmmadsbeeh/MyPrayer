@@ -1,19 +1,9 @@
 import SwiftUI
 import UIKit
 
-enum Theme {
-    static let brand = Color(red: 0.05, green: 0.42, blue: 0.33)
-    static let deep = Color(red: 0.02, green: 0.18, blue: 0.14)
-    static let gold = Color(red: 0.85, green: 0.69, blue: 0.33)
-
-    static var headerGradient: LinearGradient {
-        LinearGradient(colors: [deep, brand], startPoint: .topLeading, endPoint: .bottomTrailing)
-    }
-}
-
 /// زر يجب الضغط عليه مطوّلاً (لمنع الفتح بالخطأ)
 struct HoldButton: View {
-    let title: String
+    let title: LocalizedStringKey
     var seconds: Double = 3
     var color: Color = .red
     let action: () -> Void
@@ -45,6 +35,9 @@ struct HoldButton: View {
                 action()
                 progress = 0
             })
+            .accessibilityAddTraits(.isButton)
+            .accessibilityHint(Text("اضغط مطوّلاً للتأكيد"))
+            .accessibilityAction { action() }
     }
 }
 
@@ -73,7 +66,7 @@ extension View {
     /// نافذة «أين صلّيت؟» مع خيار القضاء
     func markPrayerDialog(_ target: Binding<MarkTarget?>, model: AppModel) -> some View {
         let t = target.wrappedValue
-        let title = t.map { "صلاة \($0.salah.name(on: DayKey.date($0.day) ?? Date()))" } ?? ""
+        let title = t.map { String(localized: "صلاة \($0.salah.name(on: DayKey.date($0.day) ?? Date()))") } ?? ""
         return confirmationDialog(title,
                                   isPresented: Binding(get: { target.wrappedValue != nil },
                                                        set: { if !$0 { target.wrappedValue = nil } }),
@@ -95,12 +88,14 @@ struct ActiveLockBanner: View {
     @Environment(AppModel.self) private var model
     let lock: ActiveLock
     @State private var target: MarkTarget?
+    @State private var limitReached = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
-                Image(systemName: "lock.fill").foregroundStyle(Theme.gold)
-                Text(lock.isTest ? "تجربة القفل مفعّلة" : "التطبيقات مقفلة لصلاة \(lock.salah.name(on: DayKey.date(lock.day) ?? Date()))")
+                Image(systemName: "lock.fill").foregroundStyle(Theme.gold).accessibilityHidden(true)
+                Text(lock.isTest ? String(localized: "تجربة القفل مفعّلة")
+                                 : String(localized: "التطبيقات مقفلة لصلاة \(lock.salah.name(on: DayKey.date(lock.day) ?? Date()))"))
                     .font(.headline)
                     .foregroundStyle(.white)
             }
@@ -121,8 +116,16 @@ struct ActiveLockBanner: View {
             }
 
             if !lock.isTest {
-                HoldButton(title: "فك طارئ (اضغط مطوّلاً ٣ ثوانٍ)", color: .white) {
-                    model.emergencyUnlock()
+                if let left = model.emergencyRemainingToday, left == 0 {
+                    Text("استنفدت مرات الفك الطارئ لليوم.")
+                        .font(.footnote).foregroundStyle(.white.opacity(0.8))
+                } else {
+                    HoldButton(title: "فك طارئ (اضغط مطوّلاً ٣ ثوانٍ)", color: .white) {
+                        if !model.emergencyUnlock() { limitReached = true }
+                    }
+                    if let left = model.emergencyRemainingToday {
+                        Text("متبقٍ اليوم: \(left)").font(.caption).foregroundStyle(.white.opacity(0.7))
+                    }
                 }
             }
         }
@@ -130,5 +133,25 @@ struct ActiveLockBanner: View {
         .background(Theme.headerGradient)
         .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
         .markPrayerDialog($target, model: model)
+        .alert("استنفدت مرات الفك الطارئ لليوم.", isPresented: $limitReached) { Button("حسناً") {} }
+    }
+}
+
+/// تنبيه عند سحب إذن مدة استخدام الجهاز
+struct ScreenTimeRevokedBanner: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Label("القفل متوقف: سُحب إذن «مدة استخدام الجهاز»", systemImage: "exclamationmark.shield.fill")
+                .font(.headline)
+            Text("أعد السماح ليعمل قفل التطبيقات وقت الصلاة.").font(.subheadline)
+            Button("السماح من جديد") { Task { await model.requestScreenTime() } }
+                .buttonStyle(.borderedProminent)
+        }
+        .padding(14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color.orange.opacity(0.15))
+        .clipShape(RoundedRectangle(cornerRadius: 14))
     }
 }

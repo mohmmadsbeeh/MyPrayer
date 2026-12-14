@@ -19,6 +19,10 @@ struct LockView: View {
                     }
                 }
 
+                if model.screenTimeRevoked {
+                    Section { ScreenTimeRevokedBanner().listRowInsets(EdgeInsets()) }
+                }
+
                 if model.screenTimeStatus != .approved {
                     Section {
                         Label("يحتاج القفل إذن «مدة استخدام الجهاز»", systemImage: "exclamationmark.shield")
@@ -94,10 +98,21 @@ struct LockView: View {
                     }
 
                     Section {
+                        Picker("حد الفك الطارئ يومياً", selection: model.binding(\.emergencyDailyLimit)) {
+                            ForEach([1, 2, 3, 5], id: \.self) { n in Text("\(n) مرات").tag(n) }
+                            Text("بلا حد").tag(0)
+                        }
+                    } header: {
+                        Text("الفك الطارئ")
+                    } footer: {
+                        Text("آخر ٧ أيام: \(model.emergencyCount(days: 7)) — اليوم: \(model.emergencyCount(days: 1))")
+                    }
+
+                    Section {
                         Button("جرّب القفل الآن") { model.testLock() }
                             .disabled(!model.hasSelection || model.activeLock != nil)
                     } footer: {
-                        Text("مرات الفك الطارئ حتى الآن: \(model.emergencyUnlockCount)")
+                        Text("يقفل التطبيقات الآن للتجربة؛ اضغط «صلّيت» لإنهائه. لا يُحسب من الفك الطارئ.")
                     }
                 }
             }

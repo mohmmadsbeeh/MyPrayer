@@ -2,6 +2,7 @@ import Foundation
 import SwiftUI
 import FamilyControls
 import CoreLocation
+import UserNotifications
 import WidgetKit
 
 @MainActor
@@ -15,6 +16,9 @@ final class AppModel {
     private(set) var selection: FamilyActivitySelection
     private(set) var activeLock: ActiveLock?
     private(set) var screenTimeStatus: AuthorizationStatus
+    private(set) var notificationStatus: UNAuthorizationStatus = .notDetermined
+    /// كان القفل مفعّلاً ثم سُحب إذن مدة استخدام الجهاز من الإعدادات
+    private(set) var screenTimeRevoked = false
 
     init() {
         settings = store.settings
@@ -27,15 +31,26 @@ final class AppModel {
 
     // MARK: Lifecycle
 
-    /// يُستدعى عند فتح التطبيق وبعد كل تغيير: يعيد القراءة (الإضافات قد تغيّر الحالة) ثم يعيد الجدولة
+    /// يعيد القراءة (الإضافات قد تغيّر الحالة) ثم يعيد الجدولة
     func refresh() {
         screenTimeStatus = AuthorizationCenter.shared.authorizationStatus
+        screenTimeRevoked = settings.lockEnabled && screenTimeStatus != .approved
         log = store.log
         LockScheduler.syncNow()
         LockScheduler.reschedule()
         NotificationScheduler.reschedule()
         activeLock = store.activeLock
+        LiveActivityController.update(settings: settings, lock: activeLock)
         WidgetCenter.shared.reloadAllTimelines()
+        Task { notificationStatus = await NotificationScheduler.authorizationStatus() }
+    }
+
+    /// استقبال تغييرات iCloud
+    func reloadFromStore() {
+        settings = store.settings
+        log = store.log
+        mosque = store.mosque
+        refresh()
     }
 
     // MARK: Settings
@@ -48,6 +63,7 @@ final class AppModel {
         store.settings = s
         if !s.lockEnabled, activeLock != nil { LockScheduler.clearLock() }
         refresh()
+        SyncService.push()
     }
 
     func binding<T>(_ keyPath: WritableKeyPath<AppSettings, T>) -> Binding<T> {
@@ -55,7 +71,14 @@ final class AppModel {
                 set: { value in self.update { $0[keyPath: keyPath] = value } })
     }
 
+    /// موقع GPS: لا نحدّث إلا إذا تحرّك المستخدم أكثر من 3 كم (ولا نتجاوز الموقع اليدوي)
     func setLocation(_ location: CLLocation) async {
+        if settings.manualLocation { return }
+        if let lat = settings.latitude, let lon = settings.longitude,
+           CLLocation(latitude: lat, longitude: lon).distance(from: location) < 3000,
+           !settings.placeName.isEmpty {
+            return
+        }
         var name = settings.placeName
         if let mark = try? await CLGeocoder().reverseGeocodeLocation(location).first {
             name = [mark.locality, mark.country].compactMap { $0 }.joined(separator: "، ")
@@ -66,6 +89,18 @@ final class AppModel {
             $0.placeName = name
         }
     }
+
+    /// موقع مختار يدوياً (مدينة)
+    func setManualLocation(name: String, coordinate: CLLocationCoordinate2D) {
+        update {
+            $0.manualLocation = true
+            $0.latitude = coordinate.latitude
+            $0.longitude = coordinate.longitude
+            $0.placeName = name
+        }
+    }
+
+    func useGPS() { update { $0.manualLocation = false; $0.placeName = "" } }
 
     // MARK: Prayer times
 
@@ -90,23 +125,23 @@ final class AppModel {
     }
 
     func markPrayed(_ s: Salah, day: String, at place: PrayedWhere) {
-        var l = store.log
-        l.mark(s, day: day, at: place)
-        store.log = l
-        log = l
-        if let lock = store.activeLock, (lock.salah == s && lock.day == day) || lock.isTest {
-            LockScheduler.clearLock()
-        }
+        let before = currentStreak
+        LockScheduler.markPrayed(s, day: day, at: place)
+        log = store.log
         refresh()
+        SyncService.push()
+        let after = currentStreak
+        if after > before, let m = Milestone.reached(after) { milestone = m }
     }
 
     func unmark(_ s: Salah, day: String) {
-        var l = store.log
-        l.unmark(s, day: day)
-        store.log = l
-        log = l
+        log = store.updateLog { $0.unmark(s, day: day) }
         WidgetCenter.shared.reloadAllTimelines()
+        SyncService.push()
     }
+
+    /// إنجاز وصل إليه المستخدم الآن (يعرض احتفالاً)
+    var milestone: Milestone?
 
     // MARK: Lock
 
@@ -114,13 +149,13 @@ final class AppModel {
         do {
             try await AuthorizationCenter.shared.requestAuthorization(for: .individual)
         } catch {
-            print("Screen Time authorization failed: \(error)")
+            store.recordError("Screen Time authorization: \(error)")
         }
-        screenTimeStatus = AuthorizationCenter.shared.authorizationStatus
         refresh()
     }
 
     func setSelection(_ sel: FamilyActivitySelection) {
+        guard sel != selection else { return }
         selection = sel
         store.selection = sel
         if activeLock != nil { LockScheduler.applyShield() }
@@ -133,11 +168,11 @@ final class AppModel {
         let a = selection.applicationTokens.count
         let c = selection.categoryTokens.count
         let w = selection.webDomainTokens.count
-        if a + c + w == 0 { return "لم تختر أي تطبيق بعد" }
+        if a + c + w == 0 { return String(localized: "لم تختر أي تطبيق بعد") }
         var parts: [String] = []
-        if a > 0 { parts.append("\(a) تطبيق") }
-        if c > 0 { parts.append("\(c) فئة") }
-        if w > 0 { parts.append("\(w) موقع") }
+        if a > 0 { parts.append(String(localized: "\(a) تطبيق")) }
+        if c > 0 { parts.append(String(localized: "\(c) فئة")) }
+        if w > 0 { parts.append(String(localized: "\(w) موقع")) }
         return parts.joined(separator: " · ")
     }
 
@@ -148,22 +183,45 @@ final class AppModel {
                                       day: DayKey.of(now), since: now, isTest: true)
         LockScheduler.applyShield()
         activeLock = store.activeLock
+        WidgetCenter.shared.reloadAllTimelines()
     }
 
-    func emergencyUnlock() {
-        guard let lock = store.activeLock else { return }
+    var emergencyUsedToday: Int { store.emergencyCount(on: DayKey.of(Date())) }
+
+    var emergencyRemainingToday: Int? {
+        guard settings.emergencyDailyLimit > 0 else { return nil }
+        return max(0, settings.emergencyDailyLimit - emergencyUsedToday)
+    }
+
+    /// يعيد false إن تجاوزت الحد اليومي
+    @discardableResult
+    func emergencyUnlock() -> Bool {
+        guard let lock = store.activeLock else { return false }
         if !lock.isTest {
+            if let left = emergencyRemainingToday, left == 0 { return false }
             store.emergencyUnlocks.append(LockScheduler.emergencyKey(lock.salah, day: lock.day))
         }
         LockScheduler.clearLock()
         activeLock = nil
+        LiveActivityController.update(settings: settings, lock: nil)
+        return true
     }
 
-    var emergencyUnlockCount: Int { store.emergencyUnlocks.count }
+    func emergencyCount(days n: Int) -> Int {
+        let keys = Set(lastDays(n).map(DayKey.of))
+        return store.emergencyUnlocks.filter { keys.contains(String($0.prefix(10))) }.count
+    }
 
     var upcomingLocks: [LockWindow] {
         guard settings.lockEnabled else { return [] }
-        return LockScheduler.upcomingWindows()
+        return LockScheduler.upcomingWindows(settings: settings, mosque: mosque)
+    }
+
+    // MARK: Notifications
+
+    func requestNotifications() async {
+        _ = await NotificationScheduler.requestPermission()
+        refresh()
     }
 
     // MARK: Mosque
@@ -173,6 +231,18 @@ final class AppModel {
         store.mosque = m
         if m == nil, settings.lockTrigger == .iqama { update { $0.lockTrigger = .adhan } }
         refresh()
+        SyncService.push()
+    }
+
+    /// اختيار مسجد من القائمة: إن كان هو نفسه نحتفظ بإعدادات الإقامة
+    func chooseMosque(name: String, latitude: Double, longitude: Double, phone: String?) {
+        if var current = mosque, current.isSamePlace(latitude: latitude, longitude: longitude) {
+            current.name = name
+            current.phone = phone ?? current.phone
+            setMosque(current)
+        } else {
+            setMosque(Mosque(name: name, latitude: latitude, longitude: longitude, phone: phone))
+        }
     }
 
     func setIqamaOffset(_ s: Salah, minutes: Int) {
@@ -203,33 +273,13 @@ final class AppModel {
     func count(on date: Date) -> Int { log.count(day: DayKey.of(date)) }
     func onTimeCount(on date: Date) -> Int { log.onTimeCount(day: DayKey.of(date)) }
 
-    var currentStreak: Int {
-        let cal = Calendar.current
-        var d = Date()
-        if count(on: d) < 5 { d = cal.date(byAdding: .day, value: -1, to: d)! }
-        var n = 0
-        while count(on: d) == 5 {
-            n += 1
-            d = cal.date(byAdding: .day, value: -1, to: d)!
-        }
-        return n
-    }
-
-    var bestStreak: Int {
-        let keys = log.days.filter { $0.value.count == 5 }.keys.compactMap(DayKey.date).sorted()
-        var best = 0, run = 0
-        var prev: Date?
-        for d in keys {
-            if let p = prev, Calendar.current.dateComponents([.day], from: p, to: d).day == 1 { run += 1 } else { run = 1 }
-            best = max(best, run)
-            prev = d
-        }
-        return best
-    }
+    var currentStreak: Int { Streaks.current(log: log) }
+    var bestStreak: Int { Streaks.best(log: log) }
 
     func lastDays(_ n: Int) -> [Date] {
-        let today = Calendar.current.startOfDay(for: Date())
-        return (0..<n).reversed().compactMap { Calendar.current.date(byAdding: .day, value: -$0, to: today) }
+        let cal = DayKey.calendar
+        let today = cal.startOfDay(for: Date())
+        return (0..<n).reversed().compactMap { cal.date(byAdding: .day, value: -$0, to: today) }
     }
 
     /// نسبة الصلاة في وقتها
@@ -244,4 +294,95 @@ final class AppModel {
             sum + (log.days[DayKey.of(d)]?.values.filter { $0 == place }.count ?? 0)
         }
     }
+
+    // MARK: Backup & privacy
+
+    func exportBackup() throws -> URL {
+        let enc = JSONEncoder()
+        enc.outputFormatting = [.prettyPrinted, .sortedKeys]
+        enc.dateEncodingStrategy = .iso8601
+        let data = try enc.encode(store.makeBackup())
+        let url = FileManager.default.temporaryDirectory
+            .appendingPathComponent("salati-backup-\(DayKey.of(Date())).json")
+        try data.write(to: url, options: .atomic)
+        return url
+    }
+
+    func importBackup(from url: URL) throws {
+        let access = url.startAccessingSecurityScopedResource()
+        defer { if access { url.stopAccessingSecurityScopedResource() } }
+        let dec = JSONDecoder()
+        dec.dateDecodingStrategy = .iso8601
+        let backup = try dec.decode(SharedStore.Backup.self, from: Data(contentsOf: url))
+        store.restore(backup)
+        reloadFromStore()
+        SyncService.push()
+    }
+
+    func eraseEverything() {
+        LockScheduler.clearLock()
+        DeviceActivityCenterHelper.stopAll()
+        UNUserNotificationCenter.current().removeAllPendingNotificationRequests()
+        store.eraseAll()
+        SyncService.eraseCloud()
+        settings = AppSettings()
+        log = PrayerLog()
+        mosque = nil
+        selection = FamilyActivitySelection()
+        activeLock = nil
+        WidgetCenter.shared.reloadAllTimelines()
+    }
+
+    var diagnostics: [String] { store.decodeFailures }
+}
+
+/// حساب السلاسل: اليوم يُحتسب فقط إذا صُلّيت الخمس في وقتها (القضاء يقطع السلسلة)
+enum Streaks {
+    static func complete(_ log: PrayerLog, _ day: String) -> Bool { log.onTimeCount(day: day) == 5 }
+
+    static func current(log: PrayerLog, today: Date = Date()) -> Int {
+        let cal = DayKey.calendar
+        var d = today
+        if !complete(log, DayKey.of(d)) { d = cal.date(byAdding: .day, value: -1, to: d) ?? d }
+        var n = 0
+        while complete(log, DayKey.of(d)) {
+            n += 1
+            guard let prev = cal.date(byAdding: .day, value: -1, to: d) else { break }
+            d = prev
+        }
+        return n
+    }
+
+    static func best(log: PrayerLog) -> Int {
+        let cal = DayKey.calendar
+        let days = log.days.keys.filter { complete(log, $0) }.compactMap(DayKey.date).sorted()
+        var best = 0, run = 0
+        var prev: Date?
+        for d in days {
+            if let p = prev, cal.dateComponents([.day], from: p, to: d).day == 1 { run += 1 } else { run = 1 }
+            best = max(best, run)
+            prev = d
+        }
+        return best
+    }
+}
+
+enum Milestone: Int, Identifiable {
+    case week = 7, twoWeeks = 14, month = 30, forty = 40, hundred = 100, year = 365
+    var id: Int { rawValue }
+
+    static func reached(_ streak: Int) -> Milestone? { Milestone(rawValue: streak) }
+
+    var title: String {
+        String(localized: "\(rawValue) يوماً متتالية!")
+    }
+
+    var message: String {
+        switch self {
+        case .forty: return String(localized: "أربعون يوماً من المحافظة على الصلاة في وقتها. ثبّتك الله.")
+        default: return String(localized: "حافظت على الصلوات الخمس في وقتها. استمر، فأحب الأعمال إلى الله أدومها وإن قلّ.")
+        }
+    }
+
+    static let all: [Milestone] = [.week, .twoWeeks, .month, .forty, .hundred, .year]
 }

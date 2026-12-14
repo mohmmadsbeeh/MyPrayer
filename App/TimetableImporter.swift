@@ -86,9 +86,18 @@ enum TimetableImporter {
                   "jumua", "joumou", "jumu", "cuma", "الجمعة", "جمعة", "imsak", "إمساك"]),
     ]
 
-    private static func label(of text: String) -> LabelKind? {
+    /// الكلمات اللاتينية تُطابق من بداية الكلمة فقط ("isha" لا تطابق "Aisha"، و"asr" لا تطابق "Nasr")،
+    /// والعربية تُطابق كجزء من النص (لأن "ال" والحروف المتصلة تسبقها).
+    static func labelMatches(_ text: String, keyword: String) -> Bool {
         let t = text.lowercased()
-        for (kind, words) in keywords where words.contains(where: { t.contains($0) }) {
+        let isLatin = keyword.unicodeScalars.allSatisfy { $0.value < 0x0600 }
+        guard isLatin else { return t.contains(keyword) }
+        let words = t.split(whereSeparator: { !$0.isLetter }).map(String.init)
+        return words.contains { $0.hasPrefix(keyword) }
+    }
+
+    private static func label(of text: String) -> LabelKind? {
+        for (kind, words) in keywords where words.contains(where: { labelMatches(text, keyword: $0) }) {
             return kind
         }
         return nil
@@ -209,7 +218,7 @@ enum TimetableImporter {
     }
 
     static func format(_ minutes: Int) -> String {
-        String(format: "%02d:%02d", (minutes / 60) % 24, minutes % 60)
+        Format.clock(minutes: minutes)
     }
 }
 

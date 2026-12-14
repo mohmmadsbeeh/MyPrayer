@@ -23,8 +23,8 @@ class ShieldActionExtension: ShieldActionDelegate {
         case .secondaryButtonPressed:
             // لا يمكن لشاشة القفل فتح التطبيق مباشرة، فنرسل إشعاراً يفتحه عند الضغط عليه
             let c = UNMutableNotificationContent()
-            c.title = "صلاتي"
-            c.body = "بعد أن تصلي، اضغط هنا وسجّل صلاتك لفتح التطبيقات."
+            c.title = String(localized: "صلاتي")
+            c.body = String(localized: "بعد أن تصلي، اضغط هنا وسجّل صلاتك لفتح التطبيقات.")
             c.sound = .default
             let req = UNNotificationRequest(identifier: "shield.open",
                                             content: c,
