@@ -4,7 +4,7 @@ import AppIntents
 struct SalatiShortcuts: AppShortcutsProvider {
     static var appShortcuts: [AppShortcut] {
         AppShortcut(intent: MarkCurrentPrayerIntent(),
-                    phrases: ["سجّل صلاتي في \(.applicationName)", "Log my prayer in \(.applicationName)"],
+                    phrases: ["سجّل صلاتي في \(.applicationName)"],
                     shortTitle: "سجّل صلاتي",
                     systemImageName: "checkmark.circle")
     }
