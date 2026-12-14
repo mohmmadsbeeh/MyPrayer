@@ -66,6 +66,7 @@ struct MosqueView: View {
                     Text("المساجد القريبة")
                 }
             }
+            .themedList()
             .navigationTitle("مسجدي")
             .toolbar {
                 Button { Task { await search() } } label: { Image(systemName: "arrow.clockwise") }

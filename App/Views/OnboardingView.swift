@@ -127,7 +127,7 @@ struct OnboardingView: View {
         Button(action: action) {
             Text(title).font(.headline)
                 .frame(maxWidth: .infinity).padding(.vertical, 14)
-                .background(Theme.gold).foregroundStyle(.black)
+                .background(Theme.brand).foregroundStyle(.white)
                 .clipShape(Capsule())
         }
     }

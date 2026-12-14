@@ -104,6 +104,8 @@ struct RootView: View {
                 OnboardingView()
             }
         }
+        .preferredColorScheme(.dark)
+        .tint(Theme.brand)
         .sheet(item: $model.milestone) { m in
             MilestoneView(milestone: m)
                 .presentationDetents([.medium])
@@ -112,6 +114,24 @@ struct RootView: View {
 }
 
 struct MainTabs: View {
+    init() {
+        let a = UITabBarAppearance()
+        a.configureWithOpaqueBackground()
+        a.backgroundColor = Theme.uiCard
+        a.shadowColor = .clear
+        UITabBar.appearance().standardAppearance = a
+        UITabBar.appearance().scrollEdgeAppearance = a
+
+        let n = UINavigationBarAppearance()
+        n.configureWithOpaqueBackground()
+        n.backgroundColor = Theme.uiBackground
+        n.shadowColor = .clear
+        n.titleTextAttributes = [.foregroundColor: UIColor.white]
+        n.largeTitleTextAttributes = [.foregroundColor: UIColor.white]
+        UINavigationBar.appearance().standardAppearance = n
+        UINavigationBar.appearance().scrollEdgeAppearance = n
+    }
+
     var body: some View {
         TabView {
             TodayView()
@@ -141,6 +161,7 @@ struct MoreView: View {
                     NavigationLink { SettingsView() } label: { Label("الإعدادات", systemImage: "gearshape.fill") }
                 }
             }
+            .themedList()
             .navigationTitle("المزيد")
         }
     }

@@ -124,7 +124,10 @@ targets:
     sources:
       - Extensions/ShieldAction
       - Shared/Core
+      - Shared/Scheduling
       - path: Resources
+    dependencies:
+      - package: Adhan
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.myprayer.app.shieldaction

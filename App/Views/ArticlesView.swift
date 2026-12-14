@@ -29,6 +29,7 @@ struct ArticlesView: View {
                 Label(Article.pick(a.title), systemImage: a.symbol)
             }
         }
+        .themedList()
         .navigationTitle("مقالات")
     }
 }
@@ -55,6 +56,7 @@ private struct ArticleDetail: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .textSelection(.enabled)
         }
+        .background(Theme.background)
         .navigationBarTitleDisplayMode(.inline)
     }
 }

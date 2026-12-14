@@ -91,6 +91,7 @@ struct ImportTimetableView: View {
                     }
                 }
             }
+            .themedList()
             .navigationTitle("استيراد من صورة")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

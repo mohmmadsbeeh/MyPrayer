@@ -101,6 +101,8 @@ struct QiblaView: View {
             }
         }
         .padding()
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(Theme.background)
         .navigationTitle("القبلة")
         .onAppear { compass.start() }
         .onDisappear { compass.stop() }

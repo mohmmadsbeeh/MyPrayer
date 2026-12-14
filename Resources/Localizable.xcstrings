@@ -225,6 +225,22 @@
         }
       }
     },
+    "«%@» مقفل حتى تصلي.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%@” is locked until you pray."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%@” sen kılana kadar kilitli."
+          }
+        }
+      }
+    },
     "آخر ٣٠ يوماً": {
       "localizations": {
         "en": {
@@ -317,6 +333,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Kırk gün boyunca namazı vaktinde kıldın. Allah sebat versin."
+          }
+        }
+      }
+    },
+    "أرني": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show me"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Göster"
           }
         }
       }
@@ -513,6 +545,22 @@
         }
       }
     },
+    "إحداثيات يدوية": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Manual coordinates"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Elle koordinat"
+          }
+        }
+      }
+    },
     "إزالة": {
       "localizations": {
         "en": {
@@ -605,6 +653,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Denemeyi bitir"
+          }
+        }
+      }
+    },
+    "إيقاف تنبيه %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Turn off %@ alert"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ bildirimini kapat"
           }
         }
       }
@@ -1185,6 +1249,22 @@
         }
       }
     },
+    "الاسم (مثلاً: البيت)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Name (e.g. Home)"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ad (ör. Ev)"
+          }
+        }
+      }
+    },
     "البداية": {
       "localizations": {
         "en": {
@@ -1277,6 +1357,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "%@ için uygulamalar kilitli"
+          }
+        }
+      }
+    },
+    "التقويم": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Calendar"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Takvim"
           }
         }
       }
@@ -1485,6 +1581,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Güneş"
+          }
+        }
+      }
+    },
+    "الشروق %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sunrise %@"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Güneş %@"
           }
         }
       }
@@ -2033,6 +2145,22 @@
         }
       }
     },
+    "الموقع الحالي": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Current location"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mevcut konum"
+          }
+        }
+      }
+    },
     "الموقع مرفوض. يمكنك اختيار مدينتك يدوياً، أو تفعيله من الإعدادات.": {
       "localizations": {
         "en": {
@@ -2093,6 +2221,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Tür"
+          }
+        }
+      }
+    },
+    "الهجري": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hijri"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hicri"
           }
         }
       }
@@ -2189,6 +2333,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Caminin çizelgesinden (veya uygulamasından) gir: ezandan sonraki dakika ya da sabit saat. Kilidin kamette başlamasını Kilit sekmesinden ayarlayabilirsin."
+          }
+        }
+      }
+    },
+    "انسخها من خرائط Apple أو Google: اضغط مطوّلاً على المكان لتظهر الإحداثيات.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copy them from Apple or Google Maps: press and hold a place to see its coordinates."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apple veya Google Haritalar'dan kopyala: koordinatları görmek için yere basılı tut."
           }
         }
       }
@@ -2305,6 +2465,22 @@
         }
       }
     },
+    "بعد الصلاة اضغط «صلّيت» لفتح التطبيقات.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "After praying, tap “I prayed” to unlock your apps."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Namazdan sonra uygulamaları açmak için “Kıldım”a bas."
+          }
+        }
+      }
+    },
     "بلا حد": {
       "localizations": {
         "en": {
@@ -2317,6 +2493,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Sınırsız"
+          }
+        }
+      }
+    },
+    "تجربة القفل": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lock test"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kilit denemesi"
           }
         }
       }
@@ -2445,6 +2637,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "%@ çal"
+          }
+        }
+      }
+    },
+    "تشغيل تنبيه %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Turn on %@ alert"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ bildirimini aç"
           }
         }
       }
@@ -2589,6 +2797,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Görsel açılamadı."
+          }
+        }
+      }
+    },
+    "تغيير الموقع": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Change location"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Konumu değiştir"
           }
         }
       }
@@ -3057,6 +3281,22 @@
         }
       }
     },
+    "حفظ الإحداثيات": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save coordinates"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Koordinatları kaydet"
+          }
+        }
+      }
+    },
     "حيّ على الصلاة. ستُقفل التطبيقات المشتتة حتى تصلي.": {
       "localizations": {
         "en": {
@@ -3117,6 +3357,38 @@
           "stringUnit": {
             "state": "translated",
             "value": "Bu namazın vakti çıktı. Kaza olarak kıldın mı?"
+          }
+        }
+      }
+    },
+    "خط الطول (مثال 10.8978)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Longitude (e.g. 10.8978)"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Boylam (ör. 10.8978)"
+          }
+        }
+      }
+    },
+    "خط العرض (مثال 48.3705)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Latitude (e.g. 48.3705)"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enlem (ör. 48.3705)"
           }
         }
       }
@@ -3329,6 +3601,22 @@
         }
       }
     },
+    "سلسلة!": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "STREAK!"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "SERİ!"
+          }
+        }
+      }
+    },
     "سنغافورة": {
       "localizations": {
         "en": {
@@ -3505,6 +3793,22 @@
         }
       }
     },
+    "صلِّ الصلوات الخمس في وقتها": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pray all five on time"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Beş vakti vaktinde kıl"
+          }
+        }
+      }
+    },
     "صلِّ في وقتك. عند الأذان تُقفل التطبيقات التي تشغلك، ولا تُفتح حتى تصلي.": {
       "localizations": {
         "en": {
@@ -3581,6 +3885,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Camide kıldım"
+          }
+        }
+      }
+    },
+    "صلّيت — افتح التطبيقات": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "I prayed — unlock apps"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kıldım — uygulamaları aç"
           }
         }
       }
@@ -3809,6 +4129,22 @@
         }
       }
     },
+    "فك طارئ": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Emergency unlock"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Acil açma"
+          }
+        }
+      }
+    },
     "فك طارئ (اضغط مطوّلاً ٣ ثوانٍ)": {
       "localizations": {
         "en": {
@@ -3821,6 +4157,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Acil açma (3 saniye basılı tut)"
+          }
+        }
+      }
+    },
+    "فك طارئ (متبقٍ %lld)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Emergency unlock (%lld left)"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Acil açma (%lld kaldı)"
           }
         }
       }
@@ -4141,6 +4493,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Henüz cami seçilmedi; bu adla mevcut konumunda kaydedilecek. Sonra haritadan seçebilirsin."
+          }
+        }
+      }
+    },
+    "لم تفوّت أي صلاة": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You haven't missed a prayer"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hiç namaz kaçırmadın"
           }
         }
       }

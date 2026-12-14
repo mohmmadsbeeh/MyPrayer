@@ -26,6 +26,7 @@ struct SettingsView: View {
             dataSection
             aboutSection
         }
+        .themedList()
         .navigationTitle("الإعدادات")
         .sheet(isPresented: $showCity) { CitySearchView() }
         .fileImporter(isPresented: $showSoundImporter, allowedContentTypes: [.audio]) { result in

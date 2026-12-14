@@ -48,8 +48,15 @@ struct Card<Content: View>: View {
         VStack(alignment: .leading, spacing: 12) { content }
             .padding(16)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Color(.secondarySystemGroupedBackground))
-            .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+            .background(Theme.card)
+            .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+    }
+}
+
+extension View {
+    /// خلفية داكنة موحّدة للقوائم والنماذج
+    func themedList() -> some View {
+        scrollContentBackground(.hidden).background(Theme.background)
     }
 }
 
@@ -93,7 +100,7 @@ struct ActiveLockBanner: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
-                Image(systemName: "lock.fill").foregroundStyle(Theme.gold).accessibilityHidden(true)
+                Image(systemName: "lock.fill").font(.title2).foregroundStyle(Theme.flame).accessibilityHidden(true)
                 Text(lock.isTest ? String(localized: "تجربة القفل مفعّلة")
                                  : String(localized: "التطبيقات مقفلة لصلاة \(lock.salah.name(on: DayKey.date(lock.day) ?? Date()))"))
                     .font(.headline)
@@ -109,10 +116,10 @@ struct ActiveLockBanner: View {
                 Text(lock.isTest ? "إنهاء التجربة" : "صلّيت ✓")
                     .font(.headline)
                     .frame(maxWidth: .infinity)
-                    .padding(.vertical, 12)
-                    .background(Theme.gold)
-                    .foregroundStyle(.black)
-                    .clipShape(Capsule())
+                    .padding(.vertical, 14)
+                    .background(Theme.warningButton)
+                    .foregroundStyle(.white)
+                    .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
             }
 
             if !lock.isTest {
@@ -129,9 +136,10 @@ struct ActiveLockBanner: View {
                 }
             }
         }
-        .padding(16)
-        .background(Theme.headerGradient)
-        .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .padding(18)
+        .background(Theme.warningBg)
+        .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).stroke(Theme.warningBorder, lineWidth: 1.5))
         .markPrayerDialog($target, model: model)
         .alert("استنفدت مرات الفك الطارئ لليوم.", isPresented: $limitReached) { Button("حسناً") {} }
     }
@@ -151,7 +159,9 @@ struct ScreenTimeRevokedBanner: View {
         }
         .padding(14)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color.orange.opacity(0.15))
-        .clipShape(RoundedRectangle(cornerRadius: 14))
+        .foregroundStyle(.white)
+        .background(Theme.warningBg)
+        .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).stroke(Theme.warningBorder, lineWidth: 1.5))
     }
 }

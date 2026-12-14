@@ -188,20 +188,12 @@ final class AppModel {
 
     var emergencyUsedToday: Int { store.emergencyCount(on: DayKey.of(Date())) }
 
-    var emergencyRemainingToday: Int? {
-        guard settings.emergencyDailyLimit > 0 else { return nil }
-        return max(0, settings.emergencyDailyLimit - emergencyUsedToday)
-    }
+    var emergencyRemainingToday: Int? { LockScheduler.emergencyRemaining() }
 
     /// يعيد false إن تجاوزت الحد اليومي
     @discardableResult
     func emergencyUnlock() -> Bool {
-        guard let lock = store.activeLock else { return false }
-        if !lock.isTest {
-            if let left = emergencyRemainingToday, left == 0 { return false }
-            store.emergencyUnlocks.append(LockScheduler.emergencyKey(lock.salah, day: lock.day))
-        }
-        LockScheduler.clearLock()
+        guard LockScheduler.emergencyUnlock() else { return false }
         activeLock = nil
         LiveActivityController.update(settings: settings, lock: nil)
         return true

@@ -1,7 +1,7 @@
 import ManagedSettings
 import UserNotifications
 
-/// يتعامل مع أزرار شاشة القفل
+/// أزرار شاشة القفل: تفك القفل مباشرة من هنا دون فتح التطبيق
 class ShieldActionExtension: ShieldActionDelegate {
     override func handle(action: ShieldAction, for application: ApplicationToken,
                          completionHandler: @escaping (ShieldActionResponse) -> Void) {
@@ -19,18 +19,30 @@ class ShieldActionExtension: ShieldActionDelegate {
     }
 
     private func respond(_ action: ShieldAction, _ done: @escaping (ShieldActionResponse) -> Void) {
+        let st = SharedStore.shared
+        let lock = st.activeLock
+
         switch action {
+        case .primaryButtonPressed:
+            // «صلّيت»: تسجيل الصلاة (أو إنهاء التجربة) ثم فك القفل
+            if let lock, !lock.isTest {
+                LockScheduler.markPrayed(lock.salah, day: lock.day, at: .home)
+                NotificationScheduler.reschedule()
+            } else {
+                LockScheduler.clearLock()
+            }
+            // .none يُبقي المستخدم داخل التطبيق الذي أراد فتحه بعد إزالة القفل
+            done(.none)
+
         case .secondaryButtonPressed:
-            // لا يمكن لشاشة القفل فتح التطبيق مباشرة، فنرسل إشعاراً يفتحه عند الضغط عليه
-            let c = UNMutableNotificationContent()
-            c.title = String(localized: "صلاتي")
-            c.body = String(localized: "بعد أن تصلي، اضغط هنا وسجّل صلاتك لفتح التطبيقات.")
-            c.sound = .default
-            let req = UNNotificationRequest(identifier: "shield.open",
-                                            content: c,
-                                            trigger: UNTimeIntervalNotificationTrigger(timeInterval: 1, repeats: false))
-            UNUserNotificationCenter.current().add(req) { _ in done(.close) }
-        default:
+            if LockScheduler.emergencyUnlock() {
+                done(.none)
+            } else {
+                // انتهى الحد اليومي: تبقى الشاشة
+                done(.defer)
+            }
+
+        @unknown default:
             done(.close)
         }
     }

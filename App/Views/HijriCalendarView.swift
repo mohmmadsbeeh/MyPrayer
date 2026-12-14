@@ -128,6 +128,7 @@ struct HijriCalendarView: View {
                 }
             }
         }
+        .themedList()
         .navigationTitle("التقويم الهجري")
     }
 

@@ -184,4 +184,27 @@ enum LockScheduler {
         if s == .fajr { NotificationScheduler.cancelFajrRepeats(day: day) }
         WidgetCenter.shared.reloadAllTimelines()
     }
+
+    // MARK: Emergency (من التطبيق أو من شاشة القفل)
+
+    /// المتبقي من الفك الطارئ اليوم (nil = بلا حد)
+    static func emergencyRemaining(now: Date = Date()) -> Int? {
+        let st = SharedStore.shared
+        let limit = st.settings.emergencyDailyLimit
+        guard limit > 0 else { return nil }
+        return max(0, limit - st.emergencyCount(on: DayKey.of(now)))
+    }
+
+    /// فك طارئ للقفل الحالي؛ يعيد false إن انتهى الحد اليومي
+    @discardableResult
+    static func emergencyUnlock(now: Date = Date()) -> Bool {
+        let st = SharedStore.shared
+        guard let lock = st.activeLock else { clearLock(); return true }
+        if !lock.isTest {
+            if let left = emergencyRemaining(now: now), left == 0 { return false }
+            st.emergencyUnlocks.append(emergencyKey(lock.salah, day: lock.day))
+        }
+        clearLock()
+        return true
+    }
 }

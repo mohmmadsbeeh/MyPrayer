@@ -116,6 +116,7 @@ struct LockView: View {
                     }
                 }
             }
+            .themedList()
             .navigationTitle("قفل التطبيقات")
             .familyActivityPicker(isPresented: $showPicker, selection: $pickerSelection)
             .onChange(of: pickerSelection) { _, new in model.setSelection(new) }
