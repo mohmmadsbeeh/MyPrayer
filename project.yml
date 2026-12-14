@@ -57,6 +57,11 @@ targets:
         BGTaskSchedulerPermittedIdentifiers: [com.myprayer.app.refresh]
         UIBackgroundModes: [fetch]
         UILaunchScreen: {}
+        UIAppFonts:
+          - IBMPlexSansArabic-Regular.ttf
+          - IBMPlexSansArabic-Medium.ttf
+          - IBMPlexSansArabic-SemiBold.ttf
+          - IBMPlexSansArabic-Bold.ttf
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
         NSLocationWhenInUseUsageDescription: نحتاج موقعك لحساب أوقات الصلاة بدقة وإيجاد أقرب مسجد إليك.
     entitlements:

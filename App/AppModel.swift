@@ -134,6 +134,16 @@ final class AppModel {
         if after > before, let m = Milestone.reached(after) { milestone = m }
     }
 
+    func isMissed(_ s: Salah, day: String) -> Bool { log.isMissed(s, day: day) }
+
+    /// «لم أصلِّ»: يقطع السلسلة (ولا يفك القفل)
+    func markMissed(_ s: Salah, day: String) {
+        log = store.updateLog { $0.markMissed(s, day: day) }
+        if s == .fajr { NotificationScheduler.cancelFajrRepeats(day: day) }
+        WidgetCenter.shared.reloadAllTimelines()
+        SyncService.push()
+    }
+
     func unmark(_ s: Salah, day: String) {
         log = store.updateLog { $0.unmark(s, day: day) }
         WidgetCenter.shared.reloadAllTimelines()
@@ -267,9 +277,7 @@ final class AppModel {
 
     var currentStreak: Int { Streaks.current(log: log) }
     var bestStreak: Int { Streaks.best(log: log) }
-    /// سلسلة الشاشة الرئيسية: صلوات متتالية في وقتها
-    var prayerStreak: Int { prayerStreak(now: Date()) }
-    func prayerStreak(now: Date) -> Int { Streaks.prayers(log: log, settings: settings, now: now) }
+    var streakRun: Streaks.Run { Streaks.run(log: log) }
 
     func lastDays(_ n: Int) -> [Date] {
         let cal = DayKey.calendar
@@ -331,80 +339,70 @@ final class AppModel {
     var diagnostics: [String] { store.decodeFailures }
 }
 
-/// حساب السلاسل: اليوم يُحتسب فقط إذا صُلّيت الخمس في وقتها (القضاء يقطع السلسلة)
+/// السلسلة = عدد الصلوات المتتالية التي صُلّيت في وقتها.
+/// - صلاة في وقتها: تزيد السلسلة.
+/// - قضاء: لا تزيد ولا تقطع.
+/// - «لم أصلِّ»: تقطع السلسلة.
+/// - صلاة لم تُسجّل بعد: لا تؤثر.
 enum Streaks {
-    static func complete(_ log: PrayerLog, _ day: String) -> Bool { log.onTimeCount(day: day) == 5 }
-
-    static func current(log: PrayerLog, today: Date = Date()) -> Int {
-        let cal = DayKey.calendar
-        var d = today
-        if !complete(log, DayKey.of(d)) { d = cal.date(byAdding: .day, value: -1, to: d) ?? d }
-        var n = 0
-        while complete(log, DayKey.of(d)) {
-            n += 1
-            guard let prev = cal.date(byAdding: .day, value: -1, to: d) else { break }
-            d = prev
-        }
-        return n
+    /// الصلوات من الأحدث إلى الأقدم
+    private static func timeline(_ log: PrayerLog, newestFirst: Bool) -> [(day: String, salah: Salah)] {
+        let keys = Set(log.days.keys).union(log.missed.keys).sorted()
+        let all = keys.flatMap { day in Salah.allCases.map { (day: day, salah: $0) } }
+        return newestFirst ? all.reversed() : all
     }
 
-    /// عدد الصلوات المتتالية في وقتها حتى الآن: تزيد مع كل صلاة تُسجَّل،
-    /// وتنقطع بصلاة فاتت أو قُضيت. الصلاة التي لم يخرج وقتها لا تقطعها.
-    static func prayers(log: PrayerLog, settings: AppSettings, now: Date = Date()) -> Int {
-        guard let first = log.days.keys.min() else { return 0 }
-        let cal = DayKey.calendar
-        let today = DayKey.of(now)
-        var date = now
-        var n = 0
-        while DayKey.of(date) >= first {
-            let key = DayKey.of(date)
-            let times = PrayerTimesService.times(on: date, settings: settings)
-            for s in Salah.allCases.reversed() {
-                if let done = log.prayed(s, day: key) {
-                    guard done.onTime else { return n }
-                    n += 1
-                } else if let times {
-                    if now >= PrayerTimesService.endTime(s, day: times, settings: settings) { return n }
-                } else if key < today {
-                    return n
-                }
+    struct Run: Equatable {
+        /// السلسلة الحالية
+        var current = 0
+        /// الصلاة التي قطعتها (آخر «لم أصلِّ»)
+        var brokenBy: MarkTarget.Key?
+        /// طول السلسلة التي قبلها (تعود إن قُضيت الصلاة)
+        var previous = 0
+    }
+
+    static func run(log: PrayerLog) -> Run {
+        var r = Run()
+        for (day, s) in timeline(log, newestFirst: true) {
+            if log.isMissed(s, day: day) {
+                if r.brokenBy == nil { r.brokenBy = .init(salah: s, day: day); continue }
+                break
             }
-            guard let previous = cal.date(byAdding: .day, value: -1, to: date) else { break }
-            date = previous
+            if log.prayed(s, day: day)?.onTime == true {
+                if r.brokenBy == nil { r.current += 1 } else { r.previous += 1 }
+            }
         }
-        return n
+        return r
     }
+
+    static func current(log: PrayerLog) -> Int { run(log: log).current }
 
     static func best(log: PrayerLog) -> Int {
-        let cal = DayKey.calendar
-        let days = log.days.keys.filter { complete(log, $0) }.compactMap(DayKey.date).sorted()
-        var best = 0, run = 0
-        var prev: Date?
-        for d in days {
-            if let p = prev, cal.dateComponents([.day], from: p, to: d).day == 1 { run += 1 } else { run = 1 }
-            best = max(best, run)
-            prev = d
+        var best = 0, n = 0
+        for (day, s) in timeline(log, newestFirst: false) {
+            if log.isMissed(s, day: day) { n = 0 }
+            else if log.prayed(s, day: day)?.onTime == true { n += 1; best = max(best, n) }
         }
         return best
     }
 }
 
 enum Milestone: Int, Identifiable {
-    case week = 7, twoWeeks = 14, month = 30, forty = 40, hundred = 100, year = 365
+    case fifty = 50, hundred = 100, forty = 200, fiveHundred = 500, thousand = 1000, year = 1825
     var id: Int { rawValue }
 
     static func reached(_ streak: Int) -> Milestone? { Milestone(rawValue: streak) }
 
     var title: String {
-        String(localized: "\(rawValue) يوماً متتالية!")
+        String(localized: "\(rawValue) صلاة متتالية!")
     }
 
     var message: String {
         switch self {
         case .forty: return String(localized: "أربعون يوماً من المحافظة على الصلاة في وقتها. ثبّتك الله.")
-        default: return String(localized: "حافظت على الصلوات الخمس في وقتها. استمر، فأحب الأعمال إلى الله أدومها وإن قلّ.")
+        default: return String(localized: "حافظت على صلاتك في وقتها. استمر، فأحب الأعمال إلى الله أدومها وإن قلّ.")
         }
     }
 
-    static let all: [Milestone] = [.week, .twoWeeks, .month, .forty, .hundred, .year]
+    static let all: [Milestone] = [.fifty, .hundred, .forty, .fiveHundred, .thousand, .year]
 }

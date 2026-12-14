@@ -69,7 +69,7 @@ enum NotificationScheduler {
                 }
 
                 // منبّه الفجر المتكرر حتى تسجّل الصلاة
-                if s == .fajr, settings.fajrAlarm, log.prayed(.fajr, day: dayKey) == nil {
+                if s == .fajr, settings.fajrAlarm, log.prayed(.fajr, day: dayKey) == nil, !log.isMissed(.fajr, day: dayKey) {
                     for k in 1...max(1, settings.fajrAlarmRepeats) {
                         let at = adhan.addingTimeInterval(TimeInterval(k * 5 * 60))
                         if at > now, at < day.sunrise {

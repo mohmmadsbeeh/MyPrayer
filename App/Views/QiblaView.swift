@@ -59,7 +59,7 @@ struct QiblaView: View {
                     // علامة الشمال تدور مع الجهاز
                     if let h = compass.heading {
                         Text("N")
-                            .font(.caption.bold())
+                            .font(.app(.caption, .bold))
                             .foregroundStyle(.red)
                             .offset(y: -142)
                             .rotationEffect(.degrees(-h))
@@ -72,7 +72,7 @@ struct QiblaView: View {
                         .rotationEffect(.degrees(relative ?? q))
                         .animation(.easeOut(duration: 0.2), value: relative)
                     Image(systemName: "building.columns.fill")
-                        .font(.title2)
+                        .font(.app(.title2))
                         .foregroundStyle(Theme.gold)
                         .offset(y: -100)
                         .rotationEffect(.degrees(relative ?? q))
@@ -82,15 +82,15 @@ struct QiblaView: View {
 
                 VStack(spacing: 6) {
                     Text(isAligned ? "أنت متجه إلى القبلة" : "أدر الهاتف حتى يشير السهم للأعلى")
-                        .font(.headline)
+                        .font(.app(.headline))
                     Text("القبلة \(Format.number(Int(q.rounded())))° من الشمال")
                         .foregroundStyle(.secondary)
                     if !compass.available {
                         Text("البوصلة غير متوفرة في هذا الجهاز؛ استخدم الزاوية أعلاه.")
-                            .font(.footnote).foregroundStyle(.orange)
+                            .font(.app(.footnote)).foregroundStyle(.orange)
                     } else if compass.accuracy < 0 || compass.accuracy > 20 {
                         Text("حرّك الهاتف على شكل ٨ لمعايرة البوصلة، وابتعد عن المعادن.")
-                            .font(.footnote).foregroundStyle(.orange)
+                            .font(.app(.footnote)).foregroundStyle(.orange)
                     }
                 }
                 .multilineTextAlignment(.center)

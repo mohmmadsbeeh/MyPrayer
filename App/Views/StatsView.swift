@@ -10,14 +10,14 @@ struct StatsView: View {
             ScrollView {
                 VStack(spacing: 16) {
                     LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12) {
-                        stat(Format.number(model.currentStreak), "أيام متتالية", "flame.fill", .orange)
+                        stat(Format.number(model.currentStreak), "السلسلة الحالية", "flame.fill", .orange)
                         stat(Format.number(model.bestStreak), "أفضل سلسلة", "trophy.fill", Theme.gold)
                         stat(Format.number(model.count(.mosque, days: 30)), "في المسجد (٣٠ يوم)", "building.columns.fill", Theme.brand)
                         stat(Format.number(model.count(.late, days: 30)), "قضاء (٣٠ يوم)", "clock.badge.checkmark.fill", .purple)
                     }
 
                     Card {
-                        Text("آخر ٧ أيام").font(.headline)
+                        Text("آخر ٧ أيام").font(.app(.headline))
                         Chart(model.lastDays(7), id: \.self) { d in
                             BarMark(x: .value("اليوم", d, unit: .day),
                                     y: .value("الصلوات", model.count(on: d)))
@@ -36,7 +36,7 @@ struct StatsView: View {
                     MonthGrid()
 
                     Card {
-                        Text("الصلاة في وقتها (٣٠ يوماً)").font(.headline)
+                        Text("الصلاة في وقتها (٣٠ يوماً)").font(.app(.headline))
                         ForEach(Salah.allCases) { s in
                             let r = model.rate(of: s, days: 30)
                             VStack(alignment: .leading, spacing: 4) {
@@ -51,7 +51,7 @@ struct StatsView: View {
                     }
 
                     Card {
-                        Text("الفك الطارئ").font(.headline)
+                        Text("الفك الطارئ").font(.app(.headline))
                         HStack {
                             Label("آخر ٧ أيام", systemImage: "lock.open.trianglebadge.exclamationmark")
                             Spacer()
@@ -65,17 +65,17 @@ struct StatsView: View {
                     }
 
                     Card {
-                        Text("المحطات").font(.headline)
-                        Text("السلسلة تُحسب للأيام التي صلّيت فيها الخمس في وقتها.").font(.caption).foregroundStyle(.secondary)
+                        Text("المحطات").font(.app(.headline))
+                        Text("كل صلاة في وقتها تزيد السلسلة، و«لم أصلِّ» تعيدها إلى الصفر.").font(.app(.caption)).foregroundStyle(.secondary)
                         LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 3), spacing: 12) {
                             ForEach(Milestone.all) { m in
                                 let reached = model.bestStreak >= m.rawValue
                                 VStack(spacing: 4) {
                                     Image(systemName: reached ? "star.circle.fill" : "star.circle")
-                                        .font(.title2)
+                                        .font(.app(.title2))
                                         .foregroundStyle(reached ? Theme.gold : Color.secondary)
-                                    Text(Format.number(m.rawValue)).font(.headline).monospacedDigit()
-                                    Text("يوماً").font(.caption2).foregroundStyle(.secondary)
+                                    Text(Format.number(m.rawValue)).font(.app(.headline)).monospacedDigit()
+                                    Text("صلاة").font(.app(.caption2)).foregroundStyle(.secondary)
                                 }
                                 .accessibilityElement(children: .combine)
                             }
@@ -92,8 +92,8 @@ struct StatsView: View {
     private func stat(_ value: String, _ title: LocalizedStringKey, _ icon: String, _ color: Color) -> some View {
         VStack(spacing: 6) {
             Image(systemName: icon).foregroundStyle(color)
-            Text(value).font(.title.bold()).monospacedDigit()
-            Text(title).font(.caption2).foregroundStyle(.secondary).multilineTextAlignment(.center)
+            Text(value).font(.app(.title, .bold)).monospacedDigit()
+            Text(title).font(.app(.caption2)).foregroundStyle(.secondary).multilineTextAlignment(.center)
         }
         .frame(maxWidth: .infinity)
         .padding(.vertical, 14)
@@ -137,17 +137,17 @@ private struct MonthGrid: View {
                 Button { shift(-1) } label: { Image(systemName: "chevron.backward") }
                     .accessibilityLabel(Text("الشهر السابق"))
                 Spacer()
-                Text(Format.monthYear(month)).font(.headline)
+                Text(Format.monthYear(month)).font(.app(.headline))
                 Spacer()
                 Button { shift(1) } label: { Image(systemName: "chevron.forward") }
                     .disabled(isCurrentMonth)
                     .accessibilityLabel(Text("الشهر التالي"))
             }
-            Text("النقطة البنفسجية: يوم فيه صلاة قضاء").font(.caption2).foregroundStyle(.secondary)
+            Text("النقطة البنفسجية: يوم فيه صلاة قضاء").font(.app(.caption2)).foregroundStyle(.secondary)
             let columns = Array(repeating: GridItem(.flexible(), spacing: 6), count: 7)
             LazyVGrid(columns: columns, spacing: 6) {
                 ForEach(Array(weekdaySymbols.enumerated()), id: \.offset) { _, w in
-                    Text(w).font(.caption2.bold()).foregroundStyle(.secondary)
+                    Text(w).font(.app(.caption2, .bold)).foregroundStyle(.secondary)
                 }
                 ForEach(Array(cells.enumerated()), id: \.offset) { _, d in
                     if let d { cell(d) } else { Color.clear.aspectRatio(1, contentMode: .fit) }
@@ -169,7 +169,7 @@ private struct MonthGrid: View {
             }
             .aspectRatio(1, contentMode: .fit)
             .overlay(Text(Format.number(cal.component(.day, from: d)))
-                .font(.caption2)
+                .font(.app(.caption2))
                 .foregroundStyle(c >= 3 ? .white : .secondary))
             .accessibilityElement()
             .accessibilityLabel(Text("\(Format.gregorian(d)): \(c) من ٥"))

@@ -10,8 +10,9 @@ struct MosqueView: View {
     @State private var showImport = false
 
     var body: some View {
-        NavigationStack {
+        Group {
             List {
+            Group {
                 if let mosque = model.mosque {
                     homeMosqueSection(mosque)
                 } else {
@@ -53,7 +54,7 @@ struct MosqueView: View {
                                 Image(systemName: "building.columns").foregroundStyle(Theme.brand)
                                 VStack(alignment: .leading) {
                                     Text(r.name).foregroundStyle(.primary)
-                                    Text(Format.distance(r.distance)).font(.caption).foregroundStyle(.secondary)
+                                    Text(Format.distance(r.distance)).font(.app(.caption)).foregroundStyle(.secondary)
                                 }
                                 Spacer()
                                 if model.mosque?.name == r.name {
@@ -66,6 +67,8 @@ struct MosqueView: View {
                     Text("المساجد القريبة")
                 }
             }
+            .themedRows()
+}
             .themedList()
             .navigationTitle("مسجدي")
             .toolbar {
@@ -104,9 +107,9 @@ struct MosqueView: View {
     private func homeMosqueSection(_ m: Mosque) -> some View {
         Section {
             VStack(alignment: .leading, spacing: 6) {
-                Label(m.name, systemImage: "star.fill").font(.headline)
+                Label(m.name, systemImage: "star.fill").font(.app(.headline))
                 if let me = model.userLocation, let ml = model.mosqueLocation {
-                    Text("يبعد \(Format.distance(me.distance(from: ml)))").font(.footnote).foregroundStyle(.secondary)
+                    Text("يبعد \(Format.distance(me.distance(from: ml)))").font(.app(.footnote)).foregroundStyle(.secondary)
                 }
             }
             HStack {

@@ -145,7 +145,7 @@ enum LockScheduler {
     static func beginLock(_ s: Salah, day: String) {
         let st = SharedStore.shared
         guard st.settings.lockEnabled, st.hasSelection else { return }
-        if st.log.prayed(s, day: day) != nil { return }
+        if st.log.prayed(s, day: day) != nil || st.log.isMissed(s, day: day) { return }
         if st.emergencyUnlocks.contains(emergencyKey(s, day: day)) { return }
         st.activeLock = ActiveLock(salah: s, day: day, since: Date())
         applyShield()

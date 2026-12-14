@@ -65,14 +65,15 @@ struct HijriCalendarView: View {
 
     var body: some View {
         List {
+            Group {
             Section {
                 HStack {
                     Button { move(-1) } label: { Image(systemName: "chevron.backward") }
                         .accessibilityLabel(Text("الشهر السابق"))
                     Spacer()
                     VStack {
-                        Text(title(currentMonth)).font(.headline)
-                        Text(Format.monthYear(unshifted(currentMonth))).font(.caption).foregroundStyle(.secondary)
+                        Text(title(currentMonth)).font(.app(.headline))
+                        Text(Format.monthYear(unshifted(currentMonth))).font(.app(.caption)).foregroundStyle(.secondary)
                     }
                     Spacer()
                     Button { move(1) } label: { Image(systemName: "chevron.forward") }
@@ -83,7 +84,7 @@ struct HijriCalendarView: View {
                 let columns = Array(repeating: GridItem(.flexible(), spacing: 4), count: 7)
                 LazyVGrid(columns: columns, spacing: 6) {
                     ForEach(Array(weekdaySymbols.enumerated()), id: \.offset) { _, w in
-                        Text(w).font(.caption2.bold()).foregroundStyle(.secondary)
+                        Text(w).font(.app(.caption2, .bold)).foregroundStyle(.secondary)
                     }
                     ForEach(cells) { c in
                         if let hd = c.hijriDay, let g = c.gregorian {
@@ -106,7 +107,7 @@ struct HijriCalendarView: View {
                             Image(systemName: e.symbol).foregroundStyle(Theme.gold)
                             Text(e.name)
                             Spacer()
-                            Text(Format.gregorian(g)).font(.caption).foregroundStyle(.secondary)
+                            Text(Format.gregorian(g)).font(.app(.caption)).foregroundStyle(.secondary)
                         }
                     }
                 }
@@ -118,16 +119,18 @@ struct HijriCalendarView: View {
                         Image(systemName: e.symbol).foregroundStyle(Theme.gold)
                         VStack(alignment: .leading) {
                             Text(e.name)
-                            Text(Format.gregorian(g)).font(.caption).foregroundStyle(.secondary)
+                            Text(Format.gregorian(g)).font(.app(.caption)).foregroundStyle(.secondary)
                         }
                         Spacer()
                         let days = DayKey.calendar.dateComponents([.day], from: DayKey.calendar.startOfDay(for: Date()), to: g).day ?? 0
                         Text(days == 0 ? String(localized: "اليوم") : String(localized: "بعد \(days) يوماً"))
-                            .font(.caption).foregroundStyle(.secondary)
+                            .font(.app(.caption)).foregroundStyle(.secondary)
                     }
                 }
             }
         }
+            .themedRows()
+}
         .themedList()
         .navigationTitle("التقويم الهجري")
     }
@@ -135,7 +138,7 @@ struct HijriCalendarView: View {
     private func dayCell(_ hd: Int, _ g: Date, _ event: HijriEvent?) -> some View {
         let isToday = DayKey.calendar.isDateInToday(g)
         return VStack(spacing: 1) {
-            Text(Format.number(hd)).font(.callout.bold())
+            Text(Format.number(hd)).font(.app(.callout, .bold))
             Text(Format.number(DayKey.calendar.component(.day, from: g))).font(.system(size: 9)).foregroundStyle(.secondary)
         }
         .frame(maxWidth: .infinity, minHeight: 40)

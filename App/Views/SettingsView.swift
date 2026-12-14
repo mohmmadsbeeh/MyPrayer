@@ -18,6 +18,7 @@ struct SettingsView: View {
 
     var body: some View {
         Form {
+            Group {
             locationSection
             calculationSection
             notificationSection
@@ -26,6 +27,8 @@ struct SettingsView: View {
             dataSection
             aboutSection
         }
+            .themedRows()
+}
         .themedList()
         .navigationTitle("الإعدادات")
         .sheet(isPresented: $showCity) { CitySearchView() }
@@ -72,7 +75,7 @@ struct SettingsView: View {
                 if location.isLocating { ProgressView() }
             }
             if model.settings.manualLocation {
-                Text("موقع يدوي — لا يتغير تلقائياً عند السفر").font(.caption).foregroundStyle(.secondary)
+                Text("موقع يدوي — لا يتغير تلقائياً عند السفر").font(.app(.caption)).foregroundStyle(.secondary)
                 Button("استخدام موقعي الحالي (GPS)") {
                     model.useGPS()
                     location.request()
@@ -85,7 +88,7 @@ struct SettingsView: View {
                 Button("فتح إعدادات الجهاز") { openSettings() }
             }
             if location.failed {
-                Text("تعذّر تحديد الموقع.").font(.caption).foregroundStyle(.red)
+                Text("تعذّر تحديد الموقع.").font(.app(.caption)).foregroundStyle(.red)
             }
         }
     }
@@ -130,7 +133,7 @@ struct SettingsView: View {
                         Text("تعديل التاريخ الهجري")
                         Spacer()
                         Text(Format.hijri(Date(), adjust: model.settings.hijriAdjust))
-                            .font(.footnote).foregroundStyle(.secondary)
+                            .font(.app(.footnote)).foregroundStyle(.secondary)
                     }
                 }
             } footer: {

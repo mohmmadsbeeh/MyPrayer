@@ -34,6 +34,7 @@ struct ImportTimetableView: View {
     var body: some View {
         NavigationStack {
             Form {
+            Group {
                 Section {
                     PhotosPicker(selection: $item, matching: .images) {
                         Label(drafts.isEmpty ? "اختر صورة الجدول" : "اختر صورة أخرى", systemImage: "photo.on.rectangle.angled")
@@ -79,7 +80,7 @@ struct ImportTimetableView: View {
                         Button {
                             save()
                         } label: {
-                            Text("حفظ").font(.headline).frame(maxWidth: .infinity)
+                            Text("حفظ").font(.app(.headline)).frame(maxWidth: .infinity)
                         }
                         .disabled(model.mosque == nil && !model.settings.hasLocation)
                     }
@@ -91,6 +92,8 @@ struct ImportTimetableView: View {
                     }
                 }
             }
+            .themedRows()
+}
             .themedList()
             .navigationTitle("استيراد من صورة")
             .navigationBarTitleDisplayMode(.inline)
@@ -116,11 +119,11 @@ struct ImportTimetableView: View {
         VStack(alignment: .leading, spacing: 8) {
             Toggle(isOn: d.include) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Label(s.name, systemImage: s.symbol).font(.headline)
+                    Label(s.name, systemImage: s.symbol).font(.app(.headline))
                     if let a = d.wrappedValue.adhan {
                         let calc = baseTimes.map { TimetableImporter.format(TimetableImporter.minutes(of: $0.time(s))) } ?? "—"
                         Text("الأذان في الصورة \(TimetableImporter.format(a)) · المحسوب \(calc)")
-                            .font(.caption).foregroundStyle(.secondary)
+                            .font(.app(.caption)).foregroundStyle(.secondary)
                     }
                 }
             }
@@ -139,7 +142,7 @@ struct ImportTimetableView: View {
                     Stepper("الإقامة بعد \(d.wrappedValue.offset) دقيقة", value: d.offset, in: 0...90)
                 }
             } else if d.wrappedValue.include {
-                Text("لم نجد وقت إقامة لهذه الصلاة").font(.caption).foregroundStyle(.secondary)
+                Text("لم نجد وقت إقامة لهذه الصلاة").font(.app(.caption)).foregroundStyle(.secondary)
             }
         }
         .padding(.vertical, 4)

@@ -106,6 +106,7 @@ struct RootView: View {
         }
         .preferredColorScheme(.dark)
         .tint(Theme.brand)
+        .font(.app())
         .sheet(item: $model.milestone) { m in
             MilestoneView(milestone: m)
                 .presentationDetents([.medium])
@@ -113,57 +114,143 @@ struct RootView: View {
     }
 }
 
-struct MainTabs: View {
-    init() {
-        let a = UITabBarAppearance()
-        a.configureWithOpaqueBackground()
-        a.backgroundColor = Theme.uiCard
-        a.shadowColor = .clear
-        UITabBar.appearance().standardAppearance = a
-        UITabBar.appearance().scrollEdgeAppearance = a
+enum AppTab: CaseIterable, Hashable {
+    case today, progress, lock, settings
 
+    var title: LocalizedStringKey {
+        switch self {
+        case .today: return "اليوم"
+        case .progress: return "التقدّم"
+        case .lock: return "القفل"
+        case .settings: return "الإعدادات"
+        }
+    }
+
+    var icon: String {
+        switch self {
+        case .today: return "house.fill"
+        case .progress: return "chart.bar.fill"
+        case .lock: return "lock.fill"
+        case .settings: return "gearshape.fill"
+        }
+    }
+}
+
+struct MainTabs: View {
+    @State private var tab: AppTab = .today
+
+    init() {
         let n = UINavigationBarAppearance()
         n.configureWithOpaqueBackground()
         n.backgroundColor = Theme.uiBackground
         n.shadowColor = .clear
-        n.titleTextAttributes = [.foregroundColor: UIColor.white]
-        n.largeTitleTextAttributes = [.foregroundColor: UIColor.white]
+        n.titleTextAttributes = [.foregroundColor: UIColor.white, .font: AppFont.ui(.semibold, 17)]
+        n.largeTitleTextAttributes = [.foregroundColor: UIColor.white, .font: AppFont.ui(.bold, 30)]
         UINavigationBar.appearance().standardAppearance = n
         UINavigationBar.appearance().scrollEdgeAppearance = n
     }
 
     var body: some View {
-        TabView {
-            TodayView()
-                .tabItem { Label("اليوم", systemImage: "clock.fill") }
-            LockView()
-                .tabItem { Label("القفل", systemImage: "lock.shield.fill") }
-            MosqueView()
-                .tabItem { Label("مسجدي", systemImage: "building.columns.fill") }
-            StatsView()
-                .tabItem { Label("الإحصائيات", systemImage: "chart.bar.fill") }
-            MoreView()
-                .tabItem { Label("المزيد", systemImage: "ellipsis.circle.fill") }
+        // كل التبويبات تبقى حيّة، والتنقل بينها بتلاشٍ ناعم
+        ZStack {
+            TodayView().tabPage(tab == .today)
+            StatsView().tabPage(tab == .progress)
+            LockView().tabPage(tab == .lock)
+            SettingsHome().tabPage(tab == .settings)
         }
+        .safeAreaInset(edge: .bottom, spacing: 0) { FloatingTabBar(selection: $tab) }
+        .ignoresSafeArea(.keyboard)
     }
 }
 
-struct MoreView: View {
+/// شريط التبويبات العائم
+struct FloatingTabBar: View {
+    @Binding var selection: AppTab
+    @Namespace private var pill
+
+    var body: some View {
+        HStack(spacing: 4) {
+            ForEach(AppTab.allCases, id: \.self) { t in
+                let on = t == selection
+                Button {
+                    withAnimation(.spring(response: 0.32, dampingFraction: 0.82)) { selection = t }
+                } label: {
+                    VStack(spacing: 3) {
+                        Image(systemName: t.icon).font(.system(size: 19, weight: .semibold))
+                        Text(t.title).font(.app(.caption, on ? .semibold : .medium))
+                    }
+                    .foregroundStyle(on ? Theme.brand : .white.opacity(0.85))
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 9)
+                    .background {
+                        if on {
+                            Capsule().fill(Theme.tabSelected)
+                                .matchedGeometryEffect(id: "pill", in: pill)
+                        }
+                    }
+                    .contentShape(Capsule())
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(on ? .isSelected : [])
+            }
+        }
+        .padding(5)
+        .background {
+            Capsule().fill(Theme.card.opacity(0.94))
+                .background(.ultraThinMaterial, in: Capsule())
+                .overlay(Capsule().stroke(.white.opacity(0.09), lineWidth: 1))
+                .shadow(color: .black.opacity(0.35), radius: 16, y: 6)
+        }
+        .padding(.horizontal, 18)
+        .padding(.bottom, 4)
+        .sensoryFeedback(.selection, trigger: selection)
+    }
+}
+
+/// تبويب الإعدادات: الأدوات والمسجد والإعدادات
+struct SettingsHome: View {
+    @Environment(AppModel.self) private var model
+
     var body: some View {
         NavigationStack {
             List {
-                Section {
-                    NavigationLink { QiblaView() } label: { Label("القبلة", systemImage: "location.north.circle.fill") }
-                    NavigationLink { HijriCalendarView() } label: { Label("التقويم الهجري", systemImage: "calendar") }
-                    NavigationLink { ArticlesView() } label: { Label("مقالات", systemImage: "book.fill") }
+                Group {
+                    Section {
+                        NavigationLink { MosqueView() } label: {
+                            row("مسجدي", model.mosque?.name, "building.columns.fill")
+                        }
+                        NavigationLink { SettingsView() } label: {
+                            row("أوقات الصلاة والتنبيهات", model.settings.placeName, "slider.horizontal.3")
+                        }
+                    }
+                    Section {
+                        NavigationLink { QiblaView() } label: { row("القبلة", nil, "location.north.line.fill") }
+                        NavigationLink { HijriCalendarView() } label: { row("التقويم الهجري", nil, "calendar") }
+                        NavigationLink { ArticlesView() } label: { row("مقالات", nil, "book.fill") }
+                    }
                 }
-                Section {
-                    NavigationLink { SettingsView() } label: { Label("الإعدادات", systemImage: "gearshape.fill") }
-                }
+                .themedRows()
             }
             .themedList()
-            .navigationTitle("المزيد")
+            .navigationTitle("الإعدادات")
         }
+    }
+
+    private func row(_ title: LocalizedStringKey, _ detail: String?, _ icon: String) -> some View {
+        HStack(spacing: 14) {
+            Image(systemName: icon)
+                .font(.system(size: 15, weight: .semibold))
+                .foregroundStyle(Theme.brand)
+                .frame(width: 34, height: 34)
+                .background(Theme.rowButton, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+            VStack(alignment: .leading, spacing: 1) {
+                Text(title).font(.app(.body, .medium))
+                if let detail, !detail.isEmpty {
+                    Text(detail).font(.app(.caption)).foregroundStyle(.white.opacity(0.55)).lineLimit(1)
+                }
+            }
+        }
+        .padding(.vertical, 2)
     }
 }
 
@@ -177,7 +264,7 @@ struct MilestoneView: View {
                 .font(.system(size: 64))
                 .foregroundStyle(Theme.gold)
                 .accessibilityHidden(true)
-            Text(milestone.title).font(.title.bold())
+            Text(milestone.title).font(.app(.title, .bold))
             Text(milestone.message).multilineTextAlignment(.center).foregroundStyle(.secondary)
             Button("الحمد لله") { dismiss() }
                 .buttonStyle(.borderedProminent)

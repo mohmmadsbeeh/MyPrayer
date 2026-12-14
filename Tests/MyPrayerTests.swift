@@ -162,57 +162,51 @@ final class StreakAndLogTests: XCTestCase {
 
     private func ago(_ n: Int, from d: Date) -> Date { DayKey.calendar.date(byAdding: .day, value: -n, to: d)! }
 
-    func testStreakCountsOnlyOnTime() {
-        let today = PrayerTimesTests.date(2026, 3, 20)
-        var log = PrayerLog()
-        fullDay(&log, ago(1, from: today))
-        fullDay(&log, ago(2, from: today))
-        fullDay(&log, ago(3, from: today), late: .asr) // قضاء يكسر السلسلة
-        fullDay(&log, ago(4, from: today))
-        XCTAssertEqual(Streaks.current(log: log, today: today), 2)
-        fullDay(&log, today)
-        XCTAssertEqual(Streaks.current(log: log, today: today), 3)
-        XCTAssertEqual(Streaks.best(log: log), 3)
-    }
+    private let today = PrayerTimesTests.date(2026, 3, 20)
 
-    func testIncompleteTodayDoesNotBreakStreak() {
-        let today = PrayerTimesTests.date(2026, 3, 20)
+    func testStreakCountsEachOnTimePrayer() {
         var log = PrayerLog()
-        fullDay(&log, ago(1, from: today))
+        XCTAssertEqual(Streaks.current(log: log), 0)
         log.mark(.fajr, day: DayKey.of(today), at: .home)
-        XCTAssertEqual(Streaks.current(log: log, today: today), 1)
+        log.mark(.dhuhr, day: DayKey.of(today), at: .mosque)
+        XCTAssertEqual(Streaks.current(log: log), 2)
+        fullDay(&log, ago(1, from: today))
+        XCTAssertEqual(Streaks.current(log: log), 7)
     }
 
-    /// دقيقة بعد أذان الظهر: لا يعتمد على المنطقة الزمنية للجهاز
-    private func afterDhuhr(_ settings: AppSettings) -> Date {
-        PrayerTimesService.times(on: PrayerTimesTests.date(2026, 3, 20), settings: settings)!
-            .time(.dhuhr).addingTimeInterval(60)
-    }
-
-    func testPrayerStreakGrowsWithEachPrayer() {
-        let settings = PrayerTimesTests.settings()
-        let now = afterDhuhr(settings)
-        let today = DayKey.of(now)
+    func testUnloggedAndLateDoNotBreakStreak() {
         var log = PrayerLog()
-        XCTAssertEqual(Streaks.prayers(log: log, settings: settings, now: now), 0)
-        log.mark(.fajr, day: today, at: .home)
-        XCTAssertEqual(Streaks.prayers(log: log, settings: settings, now: now), 1)
-        log.mark(.dhuhr, day: today, at: .mosque)
-        XCTAssertEqual(Streaks.prayers(log: log, settings: settings, now: now), 2)
-        fullDay(&log, ago(1, from: now))
-        XCTAssertEqual(Streaks.prayers(log: log, settings: settings, now: now), 7)
+        fullDay(&log, ago(2, from: today))
+        // أمس: لم يُسجَّل الظهر، والعصر قضاء
+        let y = DayKey.of(ago(1, from: today))
+        log.mark(.fajr, day: y, at: .home)
+        log.mark(.asr, day: y, at: .late)
+        log.mark(.maghrib, day: y, at: .home)
+        XCTAssertEqual(Streaks.current(log: log), 7)
     }
 
-    func testPrayerStreakBreaksOnMissedOrLate() {
-        let settings = PrayerTimesTests.settings()
-        let now = afterDhuhr(settings)
-        let today = DayKey.of(now)
+    func testMissedBreaksStreakAndQadaRestoresIt() {
         var log = PrayerLog()
-        fullDay(&log, ago(1, from: now))
-        log.mark(.dhuhr, day: today, at: .home) // الفجر فات
-        XCTAssertEqual(Streaks.prayers(log: log, settings: settings, now: now), 1)
-        log.mark(.fajr, day: today, at: .late)
-        XCTAssertEqual(Streaks.prayers(log: log, settings: settings, now: now), 1)
+        fullDay(&log, ago(1, from: today))
+        let t = DayKey.of(today)
+        log.markMissed(.fajr, day: t)
+        log.mark(.dhuhr, day: t, at: .home)
+        let run = Streaks.run(log: log)
+        XCTAssertEqual(run.current, 1)
+        XCTAssertEqual(run.previous, 5)
+        XCTAssertEqual(run.brokenBy, MarkTarget.Key(salah: .fajr, day: t))
+        XCTAssertEqual(Streaks.best(log: log), 5)
+
+        log.mark(.fajr, day: t, at: .late)
+        XCTAssertFalse(log.isMissed(.fajr, day: t))
+        XCTAssertEqual(Streaks.current(log: log), 6)
+    }
+
+    func testOldLogWithoutMissedDecodes() throws {
+        let json = #"{"days":{"2026-01-01":{"fajr":"home"}}}"#
+        let log = try JSONDecoder().decode(PrayerLog.self, from: Data(json.utf8))
+        XCTAssertEqual(log.prayed(.fajr, day: "2026-01-01"), .home)
+        XCTAssertTrue(log.missed.isEmpty)
     }
 
     func testUnmarkRemovesEmptyDay() {

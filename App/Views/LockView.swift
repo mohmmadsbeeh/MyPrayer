@@ -12,6 +12,7 @@ struct LockView: View {
     var body: some View {
         NavigationStack {
             Form {
+            Group {
                 if let lock = model.activeLock {
                     Section {
                         ActiveLockBanner(lock: lock)
@@ -45,7 +46,7 @@ struct LockView: View {
                             HStack {
                                 Label("اختيار التطبيقات والمواقع", systemImage: "apps.iphone")
                                 Spacer()
-                                Text(model.selectionSummary).foregroundStyle(.secondary).font(.footnote)
+                                Text(model.selectionSummary).foregroundStyle(.secondary).font(.app(.footnote))
                             }
                         }
                         ForEach(Array(model.selection.applicationTokens.prefix(8)), id: \.self) { token in
@@ -91,7 +92,7 @@ struct LockView: View {
                                     Spacer()
                                     Text("\(Format.time(w.start)) ← \(model.settings.autoUnlockMinutes == 0 ? "حتى تصلي" : Format.time(w.end))")
                                         .foregroundStyle(.secondary)
-                                        .font(.footnote)
+                                        .font(.app(.footnote))
                                 }
                             }
                         }
@@ -116,6 +117,8 @@ struct LockView: View {
                     }
                 }
             }
+            .themedRows()
+}
             .themedList()
             .navigationTitle("قفل التطبيقات")
             .familyActivityPicker(isPresented: $showPicker, selection: $pickerSelection)

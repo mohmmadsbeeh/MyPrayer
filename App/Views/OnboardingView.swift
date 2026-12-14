@@ -56,11 +56,11 @@ struct OnboardingView: View {
                         primary(location.isLocating ? "جارٍ التحديد…" : "السماح بالموقع") { location.request() }
                     } else {
                         Text("الموقع مرفوض. يمكنك اختيار مدينتك يدوياً، أو تفعيله من الإعدادات.")
-                            .font(.footnote).multilineTextAlignment(.center)
+                            .font(.app(.footnote)).multilineTextAlignment(.center)
                     }
                     if location.failed {
                         Text("تعذّر تحديد الموقع. جرّب مجدداً أو اختر مدينتك.")
-                            .font(.footnote).multilineTextAlignment(.center)
+                            .font(.app(.footnote)).multilineTextAlignment(.center)
                     }
                     secondary("اختيار المدينة يدوياً") { showCity = true }
                 }
@@ -84,7 +84,7 @@ struct OnboardingView: View {
                 if model.screenTimeStatus != .approved {
                     primary("السماح بمدة استخدام الجهاز") { Task { await model.requestScreenTime() } }
                 } else {
-                    Text(model.selectionSummary).font(.headline)
+                    Text(model.selectionSummary).font(.app(.headline))
                     primary(model.hasSelection ? "تعديل التطبيقات" : "اختيار التطبيقات") {
                         pickerSelection = model.selection
                         showPicker = true
@@ -114,9 +114,9 @@ struct OnboardingView: View {
                 .font(.system(size: 72))
                 .foregroundStyle(Theme.gold)
                 .accessibilityHidden(true)
-            Text(title).font(.largeTitle.bold())
+            Text(title).font(.app(.largeTitle, .bold))
             text
-                .font(.body)
+                .font(.app(.body))
                 .multilineTextAlignment(.center)
                 .foregroundStyle(.white.opacity(0.85))
             VStack(spacing: 12) { actions() }.padding(.top, 12)
@@ -125,7 +125,7 @@ struct OnboardingView: View {
 
     private func primary(_ title: LocalizedStringKey, _ action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Text(title).font(.headline)
+            Text(title).font(.app(.headline))
                 .frame(maxWidth: .infinity).padding(.vertical, 14)
                 .background(Theme.brand).foregroundStyle(.white)
                 .clipShape(Capsule())

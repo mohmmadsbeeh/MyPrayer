@@ -5120,6 +5120,438 @@
           }
         }
       }
+    },
+    "التقدّم": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Progress"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "İlerleme"
+          }
+        }
+      }
+    },
+    "أوقات الصلاة والتنبيهات": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Prayer times & alerts"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Namaz vakitleri ve bildirimler"
+          }
+        }
+      }
+    },
+    "%lld صلاة متتالية!": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld prayers in a row!"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Üst üste %lld namaz!"
+          }
+        }
+      }
+    },
+    "حافظت على صلاتك في وقتها. استمر، فأحب الأعمال إلى الله أدومها وإن قلّ.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You kept your prayers on time. Keep going: the deeds Allah loves most are the consistent ones, even if small."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Namazlarını vaktinde kıldın. Devam et: Allah'ın en sevdiği amel, az da olsa devamlı olanıdır."
+          }
+        }
+      }
+    },
+    "السلسلة الحالية": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Current streak"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mevcut seri"
+          }
+        }
+      }
+    },
+    "كل صلاة في وقتها تزيد السلسلة، و«لم أصلِّ» تعيدها إلى الصفر.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Each prayer on time adds one; “I didn't pray” resets it to zero."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vaktinde kılınan her namaz seriyi bir artırır; “Kılmadım” sıfırlar."
+          }
+        }
+      }
+    },
+    "صلاة": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "prayers"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "namaz"
+          }
+        }
+      }
+    },
+    "لم أصلِّ": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "I didn't pray"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kılmadım"
+          }
+        }
+      }
+    },
+    "صلِّ ثم سجّل صلاتك، وتُفتح التطبيقات.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pray, then check in to unlock your apps."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Namazını kıl, sonra kaydet; uygulamalar açılır."
+          }
+        }
+      }
+    },
+    "ابدأ سلسلتك بالصلاة القادمة": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Start your streak with the next prayer"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Serine bir sonraki namazla başla"
+          }
+        }
+      }
+    },
+    "صلاة في وقتها على التوالي": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "prayers on time in a row"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "üst üste vaktinde namaz"
+          }
+        }
+      }
+    },
+    "%@ بعد": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ in"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ vaktine"
+          }
+        }
+      }
+    },
+    "فاتتك صلاة %@. صلِّها قضاءً لتعود سلسلتك إلى %lld.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You missed %@. Make it up to bring your streak back to %lld."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ namazını kaçırdın. Kaza et, serin tekrar %lld olsun."
+          }
+        }
+      }
+    },
+    "استعادة": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Restore"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Geri getir"
+          }
+        }
+      }
+    },
+    "هل صلّيت %@ قضاءً؟": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Did you make up %@?"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ namazını kaza ettin mi?"
+          }
+        }
+      }
+    },
+    "نعم، صلّيتها": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Yes, I prayed it"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Evet, kıldım"
+          }
+        }
+      }
+    },
+    "ليس بعد": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not yet"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Henüz değil"
+          }
+        }
+      }
+    },
+    "حدّد موقعك لعرض أوقات الصلاة": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Set your location to see prayer times"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Namaz vakitlerini görmek için konumunu belirle"
+          }
+        }
+      }
+    },
+    "لم أصلِّها": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not prayed"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kılınmadı"
+          }
+        }
+      }
+    },
+    "خرج وقتها": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Time has passed"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vakti çıktı"
+          }
+        }
+      }
+    },
+    "تغيير تسجيل صلاة %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Change %@ check-in"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ kaydını değiştir"
+          }
+        }
+      }
+    },
+    "إخفاء التفاصيل": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hide details"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ayrıntıları gizle"
+          }
+        }
+      }
+    },
+    "عرض التفاصيل": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show details"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ayrıntıları göster"
+          }
+        }
+      }
+    },
+    "كيف صلّيتها؟": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "How did you pray it?"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nasıl kıldın?"
+          }
+        }
+      }
+    },
+    "تنبيه الأذان": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Adhan alert"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ezan bildirimi"
+          }
+        }
+      }
+    },
+    "في البيت": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "At home"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Evde"
+          }
+        }
+      }
+    },
+    "قضاء": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Qada (late)"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kaza"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

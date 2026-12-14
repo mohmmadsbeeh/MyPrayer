@@ -28,6 +28,7 @@ struct ArticlesView: View {
             } label: {
                 Label(Article.pick(a.title), systemImage: a.symbol)
             }
+            .themedRows()
         }
         .themedList()
         .navigationTitle("مقالات")
@@ -41,15 +42,15 @@ private struct ArticleDetail: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 Image(systemName: article.symbol)
-                    .font(.largeTitle)
+                    .font(.app(.largeTitle))
                     .foregroundStyle(Theme.gold)
-                Text(Article.pick(article.title)).font(.title2.bold())
+                Text(Article.pick(article.title)).font(.app(.title2, .bold))
                 Text(Article.pick(article.body))
-                    .font(.body)
+                    .font(.app(.body))
                     .lineSpacing(6)
                 Divider()
                 Label(Article.pick(article.source), systemImage: "book.closed")
-                    .font(.footnote)
+                    .font(.app(.footnote))
                     .foregroundStyle(.secondary)
             }
             .padding()

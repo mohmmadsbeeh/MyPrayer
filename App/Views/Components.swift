@@ -12,7 +12,7 @@ struct HoldButton: View {
 
     var body: some View {
         Text(title)
-            .font(.subheadline.weight(.semibold))
+            .font(.app(.subheadline, .semibold))
             .foregroundStyle(color)
             .frame(maxWidth: .infinity)
             .padding(.vertical, 12)
@@ -56,7 +56,24 @@ struct Card<Content: View>: View {
 extension View {
     /// خلفية داكنة موحّدة للقوائم والنماذج
     func themedList() -> some View {
-        scrollContentBackground(.hidden).background(Theme.background)
+        scrollContentBackground(.hidden)
+            .background(Theme.background)
+            .listSectionSpacing(18)
+            .environment(\.defaultMinListRowHeight, 50)
+    }
+
+    /// صفوف القوائم بلون البطاقات بدل الرمادي الافتراضي
+    func themedRows() -> some View {
+        listRowBackground(Theme.card)
+            .listRowSeparatorTint(.white.opacity(0.07))
+    }
+
+    /// إظهار/إخفاء تبويب مع الإبقاء على حالته
+    func tabPage(_ active: Bool) -> some View {
+        opacity(active ? 1 : 0)
+            .scaleEffect(active ? 1 : 0.985)
+            .allowsHitTesting(active)
+            .accessibilityHidden(!active)
     }
 }
 
@@ -67,6 +84,11 @@ struct MarkTarget: Identifiable, Equatable {
     /// خرج وقتها
     let isLate: Bool
     var id: String { "\(day)|\(salah.rawValue)" }
+
+    struct Key: Equatable, Hashable {
+        let salah: Salah
+        let day: String
+    }
 }
 
 extension View {
@@ -83,6 +105,7 @@ extension View {
             ForEach(order, id: \.self) { place in
                 Button(place.name) { model.markPrayed(t.salah, day: t.day, at: place) }
             }
+            Button("لم أصلِّ", role: .destructive) { model.markMissed(t.salah, day: t.day) }
             Button("إلغاء", role: .cancel) {}
         } message: { t in
             Text(t.isLate ? "خرج وقت هذه الصلاة، هل صلّيتها قضاءً؟" : "أين صلّيت؟")
@@ -100,21 +123,21 @@ struct ActiveLockBanner: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
-                Image(systemName: "lock.fill").font(.title2).foregroundStyle(Theme.flame).accessibilityHidden(true)
+                Image(systemName: "lock.fill").font(.app(.title2)).foregroundStyle(Theme.flame).accessibilityHidden(true)
                 Text(lock.isTest ? String(localized: "تجربة القفل مفعّلة")
                                  : String(localized: "التطبيقات مقفلة لصلاة \(lock.salah.name(on: DayKey.date(lock.day) ?? Date()))"))
-                    .font(.headline)
+                    .font(.app(.headline))
                     .foregroundStyle(.white)
             }
-            Text(lock.isTest ? "افتح أحد التطبيقات المقفلة لترى شاشة القفل." : "قم فصلِّ، ثم سجّل صلاتك هنا لتعود التطبيقات.")
-                .font(.subheadline)
+            Text(lock.isTest ? "افتح أحد التطبيقات المقفلة لترى شاشة القفل." : "صلِّ ثم سجّل صلاتك، وتُفتح التطبيقات.")
+                .font(.app(.subheadline))
                 .foregroundStyle(.white.opacity(0.8))
 
             Button {
                 if lock.isTest { model.emergencyUnlock() } else { target = model.markTarget(lock.salah, day: lock.day) }
             } label: {
                 Text(lock.isTest ? "إنهاء التجربة" : "صلّيت ✓")
-                    .font(.headline)
+                    .font(.app(.headline))
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 14)
                     .background(Theme.warningButton)
@@ -125,13 +148,13 @@ struct ActiveLockBanner: View {
             if !lock.isTest {
                 if let left = model.emergencyRemainingToday, left == 0 {
                     Text("استنفدت مرات الفك الطارئ لليوم.")
-                        .font(.footnote).foregroundStyle(.white.opacity(0.8))
+                        .font(.app(.footnote)).foregroundStyle(.white.opacity(0.8))
                 } else {
                     HoldButton(title: "فك طارئ (اضغط مطوّلاً ٣ ثوانٍ)", color: .white) {
                         if !model.emergencyUnlock() { limitReached = true }
                     }
                     if let left = model.emergencyRemainingToday {
-                        Text("متبقٍ اليوم: \(left)").font(.caption).foregroundStyle(.white.opacity(0.7))
+                        Text("متبقٍ اليوم: \(left)").font(.app(.caption)).foregroundStyle(.white.opacity(0.7))
                     }
                 }
             }
@@ -152,8 +175,8 @@ struct ScreenTimeRevokedBanner: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             Label("القفل متوقف: سُحب إذن «مدة استخدام الجهاز»", systemImage: "exclamationmark.shield.fill")
-                .font(.headline)
-            Text("أعد السماح ليعمل قفل التطبيقات وقت الصلاة.").font(.subheadline)
+                .font(.app(.headline))
+            Text("أعد السماح ليعمل قفل التطبيقات وقت الصلاة.").font(.app(.subheadline))
             Button("السماح من جديد") { Task { await model.requestScreenTime() } }
                 .buttonStyle(.borderedProminent)
         }

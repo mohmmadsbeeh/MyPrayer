@@ -18,7 +18,7 @@ enum Theme {
     static let brand = color(0x289693)
     static let brandDark = color(0x136866)
     static let brandMid = color(0x1A7674)
-    static let row = color(0x15302E)
+    static let row = color(0x183733)
     static let rowButton = color(0x1E4541)
     static let tabSelected = color(0x144A49)
 
@@ -45,7 +45,7 @@ enum Theme {
 
     /// صف الصلاة الحالية
     static var activeRow: LinearGradient {
-        LinearGradient(colors: [brandDark, brandMid], startPoint: .leading, endPoint: .trailing)
+        LinearGradient(colors: [color(0x16716C), color(0x23948D)], startPoint: .leading, endPoint: .trailing)
     }
 
     static var headerGradient: LinearGradient {

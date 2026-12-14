@@ -29,6 +29,7 @@ struct CitySearchView: View {
     var body: some View {
         NavigationStack {
             List {
+            Group {
                 Section {
                     HStack {
                         Label(model.settings.placeName.isEmpty ? String(localized: "غير محدد") : model.settings.placeName,
@@ -70,7 +71,7 @@ struct CitySearchView: View {
                         VStack(alignment: .leading) {
                             Text(title(item)).foregroundStyle(.primary)
                             if let country = item.placemark.country {
-                                Text(country).font(.caption).foregroundStyle(.secondary)
+                                Text(country).font(.app(.caption)).foregroundStyle(.secondary)
                             }
                         }
                     }
@@ -97,6 +98,8 @@ struct CitySearchView: View {
                     Text("انسخها من خرائط Apple أو Google: اضغط مطوّلاً على المكان لتظهر الإحداثيات.")
                 }
             }
+            .themedRows()
+}
             .themedList()
             .navigationTitle("الموقع")
             .navigationBarTitleDisplayMode(.inline)

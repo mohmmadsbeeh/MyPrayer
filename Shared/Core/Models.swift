@@ -242,25 +242,63 @@ enum PrayedWhere: String, Codable, CaseIterable {
 struct PrayerLog: Codable, Equatable {
     /// dayKey -> (salah.rawValue -> where)
     var days: [String: [String: PrayedWhere]] = [:]
+    /// dayKey -> صلوات سجّل المستخدم أنه لم يصلّها (تقطع السلسلة)
+    var missed: [String: Set<String>] = [:]
+
+    init() {}
+
+    private enum CodingKeys: String, CodingKey { case days, missed }
+
+    // السجلات القديمة لا تحوي "missed"
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        days = try c.decode([String: [String: PrayedWhere]].self, forKey: .days)
+        missed = (try? c.decode([String: Set<String>].self, forKey: .missed)) ?? [:]
+    }
 
     func prayed(_ s: Salah, day: String) -> PrayedWhere? { days[day]?[s.rawValue] }
+    func isMissed(_ s: Salah, day: String) -> Bool { missed[day]?.contains(s.rawValue) == true }
     func count(day: String) -> Int { days[day]?.count ?? 0 }
     func onTimeCount(day: String) -> Int { days[day]?.values.filter(\.onTime).count ?? 0 }
 
     mutating func mark(_ s: Salah, day: String, at place: PrayedWhere) {
         days[day, default: [:]][s.rawValue] = place
+        removeMissed(s, day: day)
+    }
+
+    mutating func markMissed(_ s: Salah, day: String) {
+        days[day]?[s.rawValue] = nil
+        if days[day]?.isEmpty == true { days[day] = nil }
+        missed[day, default: []].insert(s.rawValue)
     }
 
     mutating func unmark(_ s: Salah, day: String) {
         days[day]?[s.rawValue] = nil
         if days[day]?.isEmpty == true { days[day] = nil }
+        removeMissed(s, day: day)
+    }
+
+    private mutating func removeMissed(_ s: Salah, day: String) {
+        missed[day]?.remove(s.rawValue)
+        if missed[day]?.isEmpty == true { missed[day] = nil }
     }
 
     /// دمج سجلّين (للمزامنة): ما سُجّل في أي منهما يبقى، والتعارض يُحسم لصالح "self"
     func merged(with other: PrayerLog) -> PrayerLog {
         var out = other
+        for (day, set) in missed {
+            for k in set {
+                out.days[day]?[k] = nil
+                if out.days[day]?.isEmpty == true { out.days[day] = nil }
+                out.missed[day, default: []].insert(k)
+            }
+        }
         for (day, entries) in days {
-            for (k, v) in entries { out.days[day, default: [:]][k] = v }
+            for (k, v) in entries {
+                out.days[day, default: [:]][k] = v
+                out.missed[day]?.remove(k)
+                if out.missed[day]?.isEmpty == true { out.missed[day] = nil }
+            }
         }
         return out
     }
