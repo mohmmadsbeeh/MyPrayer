@@ -32,6 +32,11 @@ enum Theme {
     static let late = Color.purple
     static let deep = background
 
+    // شاشة القفل
+    static let uiShield = ui(0x27282A)
+    static let uiShieldButton = ui(0x4A918F)
+    static let uiShieldText = ui(0xA9A9AB)
+
     static let uiBackground = ui(0x121316)
     static let uiCard = ui(0x1E2024)
     static let uiBrand = ui(0x289693)

@@ -1,7 +1,8 @@
 import ManagedSettings
 import UserNotifications
 
-/// أزرار شاشة القفل: تفك القفل مباشرة من هنا دون فتح التطبيق
+/// أزرار شاشة القفل: «تسجيل الصلاة» يفك القفل من هنا، و«إغلاق» يغلق التطبيق المقفل
+/// (الفك الطارئ متاح من داخل تطبيق صلاتي)
 class ShieldActionExtension: ShieldActionDelegate {
     override func handle(action: ShieldAction, for application: ApplicationToken,
                          completionHandler: @escaping (ShieldActionResponse) -> Void) {
@@ -19,14 +20,12 @@ class ShieldActionExtension: ShieldActionDelegate {
     }
 
     private func respond(_ action: ShieldAction, _ done: @escaping (ShieldActionResponse) -> Void) {
-        let st = SharedStore.shared
-        let lock = st.activeLock
-
         switch action {
         case .primaryButtonPressed:
-            // «صلّيت»: تسجيل الصلاة (أو إنهاء التجربة) ثم فك القفل
-            if let lock, !lock.isTest {
-                LockScheduler.markPrayed(lock.salah, day: lock.day, at: .home)
+            // «تسجيل الصلاة»: تسجيل (أو إنهاء التجربة) ثم فك القفل
+            if let lock = SharedStore.shared.activeLock, !lock.isTest {
+                LockScheduler.markPrayed(lock.salah, day: lock.day,
+                                         at: LockScheduler.quickPlace(lock.salah, day: lock.day))
                 NotificationScheduler.reschedule()
             } else {
                 LockScheduler.clearLock()
@@ -35,12 +34,8 @@ class ShieldActionExtension: ShieldActionDelegate {
             done(.none)
 
         case .secondaryButtonPressed:
-            if LockScheduler.emergencyUnlock() {
-                done(.none)
-            } else {
-                // انتهى الحد اليومي: تبقى الشاشة
-                done(.defer)
-            }
+            // «إغلاق»: يغلق التطبيق المقفل
+            done(.close)
 
         @unknown default:
             done(.close)

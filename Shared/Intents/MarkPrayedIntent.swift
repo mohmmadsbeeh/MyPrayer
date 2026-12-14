@@ -22,7 +22,7 @@ struct MarkPrayedIntent: AppIntent {
 
     func perform() async throws -> some IntentResult {
         guard let s = Salah(rawValue: salahRaw) else { return .result() }
-        LockScheduler.markPrayed(s, day: day, at: .home)
+        LockScheduler.markPrayed(s, day: day, at: LockScheduler.quickPlace(s, day: day))
         NotificationScheduler.reschedule()
         return .result()
     }
@@ -38,7 +38,7 @@ struct MarkCurrentPrayerIntent: AppIntent {
         guard let s = PrayerTimesService.current(at: now, settings: settings) else {
             return .result(dialog: "لم يدخل وقت أي صلاة بعد.")
         }
-        LockScheduler.markPrayed(s, day: DayKey.of(now), at: .home)
+        LockScheduler.markPrayed(s, day: DayKey.of(now), at: LockScheduler.quickPlace(s, day: DayKey.of(now)))
         NotificationScheduler.reschedule()
         return .result(dialog: "تم تسجيل صلاة \(s.name). تقبّل الله.")
     }

@@ -267,6 +267,9 @@ final class AppModel {
 
     var currentStreak: Int { Streaks.current(log: log) }
     var bestStreak: Int { Streaks.best(log: log) }
+    /// سلسلة الشاشة الرئيسية: صلوات متتالية في وقتها
+    var prayerStreak: Int { prayerStreak(now: Date()) }
+    func prayerStreak(now: Date) -> Int { Streaks.prayers(log: log, settings: settings, now: now) }
 
     func lastDays(_ n: Int) -> [Date] {
         let cal = DayKey.calendar
@@ -341,6 +344,33 @@ enum Streaks {
             n += 1
             guard let prev = cal.date(byAdding: .day, value: -1, to: d) else { break }
             d = prev
+        }
+        return n
+    }
+
+    /// عدد الصلوات المتتالية في وقتها حتى الآن: تزيد مع كل صلاة تُسجَّل،
+    /// وتنقطع بصلاة فاتت أو قُضيت. الصلاة التي لم يخرج وقتها لا تقطعها.
+    static func prayers(log: PrayerLog, settings: AppSettings, now: Date = Date()) -> Int {
+        guard let first = log.days.keys.min() else { return 0 }
+        let cal = DayKey.calendar
+        let today = DayKey.of(now)
+        var date = now
+        var n = 0
+        while DayKey.of(date) >= first {
+            let key = DayKey.of(date)
+            let times = PrayerTimesService.times(on: date, settings: settings)
+            for s in Salah.allCases.reversed() {
+                if let done = log.prayed(s, day: key) {
+                    guard done.onTime else { return n }
+                    n += 1
+                } else if let times {
+                    if now >= PrayerTimesService.endTime(s, day: times, settings: settings) { return n }
+                } else if key < today {
+                    return n
+                }
+            }
+            guard let previous = cal.date(byAdding: .day, value: -1, to: date) else { break }
+            date = previous
         }
         return n
     }

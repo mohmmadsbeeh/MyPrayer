@@ -51,7 +51,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
         if [NotificationScheduler.actionHome, NotificationScheduler.actionMosque].contains(response.actionIdentifier),
            let raw = info["salah"] as? String, let s = Salah(rawValue: raw), let day = info["day"] as? String {
             let place: PrayedWhere = response.actionIdentifier == NotificationScheduler.actionMosque ? .mosque : .home
-            LockScheduler.markPrayed(s, day: day, at: place)
+            LockScheduler.markPrayed(s, day: day, at: LockScheduler.quickPlace(s, day: day, preferred: place))
             NotificationScheduler.reschedule()
             NotificationCenter.default.post(name: .prayerLoggedExternally, object: nil)
         }

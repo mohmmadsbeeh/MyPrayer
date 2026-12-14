@@ -5056,6 +5056,70 @@
           }
         }
       }
+    },
+    "التطبيق مقفل بواسطة صلاتي": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "App Locked by My Prayer"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Uygulama Namazım tarafından kilitlendi"
+          }
+        }
+      }
+    },
+    "سجّل صلاتك من هنا أو من تطبيق صلاتي لفتح التطبيق": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Check in here or in the My Prayer app to unlock the app"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Uygulamanın kilidini açmak için buradan veya Namazım uygulamasından namazını kaydet"
+          }
+        }
+      }
+    },
+    "تسجيل الصلاة": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Check In"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Namazı kaydet"
+          }
+        }
+      }
+    },
+    "إغلاق": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Close"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kapat"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

@@ -183,6 +183,32 @@ final class StreakAndLogTests: XCTestCase {
         XCTAssertEqual(Streaks.current(log: log, today: today), 1)
     }
 
+    func testPrayerStreakGrowsWithEachPrayer() {
+        let settings = PrayerTimesTests.settings()
+        let now = PrayerTimesTests.date(2026, 3, 20, 14, 0) // بعد الظهر وقبل العصر
+        let today = DayKey.of(now)
+        var log = PrayerLog()
+        XCTAssertEqual(Streaks.prayers(log: log, settings: settings, now: now), 0)
+        log.mark(.fajr, day: today, at: .home)
+        XCTAssertEqual(Streaks.prayers(log: log, settings: settings, now: now), 1)
+        log.mark(.dhuhr, day: today, at: .mosque)
+        XCTAssertEqual(Streaks.prayers(log: log, settings: settings, now: now), 2)
+        fullDay(&log, ago(1, from: now))
+        XCTAssertEqual(Streaks.prayers(log: log, settings: settings, now: now), 7)
+    }
+
+    func testPrayerStreakBreaksOnMissedOrLate() {
+        let settings = PrayerTimesTests.settings()
+        let now = PrayerTimesTests.date(2026, 3, 20, 14, 0)
+        let today = DayKey.of(now)
+        var log = PrayerLog()
+        fullDay(&log, ago(1, from: now))
+        log.mark(.dhuhr, day: today, at: .home) // الفجر فات
+        XCTAssertEqual(Streaks.prayers(log: log, settings: settings, now: now), 1)
+        log.mark(.fajr, day: today, at: .late)
+        XCTAssertEqual(Streaks.prayers(log: log, settings: settings, now: now), 1)
+    }
+
     func testUnmarkRemovesEmptyDay() {
         var log = PrayerLog()
         log.mark(.fajr, day: "2026-01-01", at: .home)

@@ -185,6 +185,16 @@ enum LockScheduler {
         WidgetCenter.shared.reloadAllTimelines()
     }
 
+    /// للتسجيل بضغطة واحدة (شاشة القفل، الإشعار، الأداة، Siri):
+    /// بعد خروج وقت الصلاة تُحتسب قضاءً لا في وقتها
+    static func quickPlace(_ s: Salah, day: String, preferred: PrayedWhere = .home, now: Date = Date()) -> PrayedWhere {
+        let settings = SharedStore.shared.settings
+        guard let date = DayKey.date(day),
+              let times = PrayerTimesService.times(on: date, settings: settings),
+              now >= PrayerTimesService.endTime(s, day: times, settings: settings) else { return preferred }
+        return .late
+    }
+
     // MARK: Emergency (من التطبيق أو من شاشة القفل)
 
     /// المتبقي من الفك الطارئ اليوم (nil = بلا حد)

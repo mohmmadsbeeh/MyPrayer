@@ -64,7 +64,7 @@ struct TodayView: View {
     // MARK: السلسلة + الصلاة القادمة
 
     private func streakHeader(_ now: Date) -> some View {
-        let streak = model.currentStreak
+        let streak = model.prayerStreak(now: now)
         let missedToday = Salah.allCases.contains { s in
             guard let day = model.times(on: now) else { return false }
             let next = model.times(on: DayKey.calendar.date(byAdding: .day, value: 1, to: now) ?? now)
