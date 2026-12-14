@@ -16,7 +16,7 @@ enum SyncService {
     static func start(onChange: @escaping @MainActor () -> Void) {
         guard observer == nil else { return }
         observer = NotificationCenter.default.addObserver(
-            forName: NSUbiquitousKeyValueStore.didChangeExternallyNotificationName,
+            forName: NSUbiquitousKeyValueStore.didChangeExternallyNotification,
             object: kvs, queue: .main
         ) { _ in
             Task { @MainActor in
