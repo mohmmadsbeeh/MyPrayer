@@ -39,9 +39,12 @@ enum PrayerTimesService {
         guard let p = PrayerTimes(coordinates: Coordinates(latitude: lat, longitude: lon),
                                   date: comps,
                                   calculationParameters: params) else { return nil }
-        return DayTimes(date: date,
-                        times: [.fajr: p.fajr, .dhuhr: p.dhuhr, .asr: p.asr, .maghrib: p.maghrib, .isha: p.isha],
-                        sunrise: p.sunrise)
+        let raw: [Salah: Date] = [.fajr: p.fajr, .dhuhr: p.dhuhr, .asr: p.asr, .maghrib: p.maghrib, .isha: p.isha]
+        var times: [Salah: Date] = [:]
+        for (s, t) in raw {
+            times[s] = t.addingTimeInterval(TimeInterval(settings.adjustment(for: s) * 60))
+        }
+        return DayTimes(date: date, times: times, sunrise: p.sunrise)
     }
 
     static func iqama(_ s: Salah, adhan: Date, mosque: Mosque?) -> Date? {

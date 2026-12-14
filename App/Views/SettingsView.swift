@@ -31,6 +31,27 @@ struct SettingsView: View {
                     Toggle("العصر على المذهب الحنفي", isOn: model.binding(\.hanafiAsr))
                 }
 
+                Section {
+                    ForEach(Salah.allCases) { s in
+                        Stepper(value: Binding(
+                            get: { model.settings.adjustment(for: s) },
+                            set: { v in model.update { $0.adhanAdjust[s.rawValue] = v == 0 ? nil : v } }
+                        ), in: -30...30) {
+                            HStack {
+                                Text(s.name)
+                                Spacer()
+                                let a = model.settings.adjustment(for: s)
+                                Text(a == 0 ? "بدون" : "\(a > 0 ? "+" : "")\(a) د")
+                                    .foregroundStyle(.secondary).monospacedDigit()
+                            }
+                        }
+                    }
+                } header: {
+                    Text("تعديل أوقات الأذان (دقائق)")
+                } footer: {
+                    Text("لمطابقة جدول مسجدك. يُضبط تلقائياً عند الاستيراد من صورة.")
+                }
+
                 Section("التنبيهات") {
                     Toggle("تنبيه عند الأذان", isOn: model.binding(\.notificationsEnabled))
                     Button("السماح بالتنبيهات") {

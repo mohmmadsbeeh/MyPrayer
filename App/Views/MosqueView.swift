@@ -7,12 +7,21 @@ struct MosqueView: View {
     @State private var finder = MosqueFinder()
     @State private var position: MapCameraPosition = .userLocation(fallback: .automatic)
     @State private var selected: MosqueResult?
+    @State private var showImport = false
 
     var body: some View {
         NavigationStack {
             List {
                 if let mosque = model.mosque {
                     homeMosqueSection(mosque)
+                } else {
+                    Section {
+                        Button { showImport = true } label: {
+                            Label("استيراد أوقات مسجدي من صورة (Mawaqit…)", systemImage: "text.viewfinder")
+                        }
+                    } footer: {
+                        Text("أو اختر مسجدك من القائمة بالأسفل.")
+                    }
                 }
 
                 Section {
@@ -62,6 +71,10 @@ struct MosqueView: View {
                 Button { Task { await search() } } label: { Image(systemName: "arrow.clockwise") }
             }
             .task { if finder.results.isEmpty { await search() } }
+            .sheet(isPresented: $showImport) {
+                ImportTimetableView()
+                    .environment(\.layoutDirection, .rightToLeft)
+            }
             .confirmationDialog(selected?.name ?? "", isPresented: Binding(get: { selected != nil }, set: { if !$0 { selected = nil } }),
                                 titleVisibility: .visible) {
                 if let r = selected {
@@ -116,6 +129,9 @@ struct MosqueView: View {
         }
 
         Section {
+            Button { showImport = true } label: {
+                Label("استيراد الأوقات من صورة (Mawaqit…)", systemImage: "text.viewfinder")
+            }
             ForEach(Salah.allCases) { s in
                 IqamaRow(salah: s, mosque: m)
             }

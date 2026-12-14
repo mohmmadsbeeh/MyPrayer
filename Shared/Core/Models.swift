@@ -103,6 +103,9 @@ struct AppSettings: Codable, Equatable {
 
     var onboarded: Bool = false
 
+    /// تعديل يدوي لكل أذان بالدقائق (لمطابقة جدول المسجد)
+    var adhanAdjust: [String: Int] = [:]
+
     init() {}
 
     // فك ترميز متسامح: الحقول الجديدة لا تمسح الإعدادات القديمة
@@ -122,9 +125,12 @@ struct AppSettings: Codable, Equatable {
         autoUnlockMinutes = (try? c.decode(Int.self, forKey: .autoUnlockMinutes)) ?? d.autoUnlockMinutes
         lockedPrayers = (try? c.decode(Set<Salah>.self, forKey: .lockedPrayers)) ?? d.lockedPrayers
         onboarded = (try? c.decode(Bool.self, forKey: .onboarded)) ?? d.onboarded
+        adhanAdjust = (try? c.decode([String: Int].self, forKey: .adhanAdjust)) ?? d.adhanAdjust
     }
 
     var hasLocation: Bool { latitude != nil && longitude != nil }
+
+    func adjustment(for s: Salah) -> Int { adhanAdjust[s.rawValue] ?? 0 }
 }
 
 // MARK: - Mosque
