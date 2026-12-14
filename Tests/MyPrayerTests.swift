@@ -183,9 +183,15 @@ final class StreakAndLogTests: XCTestCase {
         XCTAssertEqual(Streaks.current(log: log, today: today), 1)
     }
 
+    /// دقيقة بعد أذان الظهر: لا يعتمد على المنطقة الزمنية للجهاز
+    private func afterDhuhr(_ settings: AppSettings) -> Date {
+        PrayerTimesService.times(on: PrayerTimesTests.date(2026, 3, 20), settings: settings)!
+            .time(.dhuhr).addingTimeInterval(60)
+    }
+
     func testPrayerStreakGrowsWithEachPrayer() {
         let settings = PrayerTimesTests.settings()
-        let now = PrayerTimesTests.date(2026, 3, 20, 14, 0) // بعد الظهر وقبل العصر
+        let now = afterDhuhr(settings)
         let today = DayKey.of(now)
         var log = PrayerLog()
         XCTAssertEqual(Streaks.prayers(log: log, settings: settings, now: now), 0)
@@ -199,7 +205,7 @@ final class StreakAndLogTests: XCTestCase {
 
     func testPrayerStreakBreaksOnMissedOrLate() {
         let settings = PrayerTimesTests.settings()
-        let now = PrayerTimesTests.date(2026, 3, 20, 14, 0)
+        let now = afterDhuhr(settings)
         let today = DayKey.of(now)
         var log = PrayerLog()
         fullDay(&log, ago(1, from: now))
