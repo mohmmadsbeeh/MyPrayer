@@ -21,7 +21,7 @@ settings:
     DEVELOPMENT_TEAM: ""
     CODE_SIGN_STYLE: Automatic
     MARKETING_VERSION: "1.0.0"
-    CURRENT_PROJECT_VERSION: "2"
+    CURRENT_PROJECT_VERSION: "3"
     TARGETED_DEVICE_FAMILY: "1"
     # غيّره إن كان مستخدماً في حسابك (يجب أن يبدأ بـ group.)
     APP_GROUP_ID: group.com.myprayer.shared
@@ -63,6 +63,9 @@ targets:
           - IBMPlexSansArabic-SemiBold.ttf
           - IBMPlexSansArabic-Bold.ttf
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        CFBundleURLTypes:
+          - CFBundleURLName: com.myprayer.app
+            CFBundleURLSchemes: [myprayer]
         NSLocationWhenInUseUsageDescription: نحتاج موقعك لحساب أوقات الصلاة بدقة وإيجاد أقرب مسجد إليك.
     entitlements:
       path: App/MyPrayer.entitlements

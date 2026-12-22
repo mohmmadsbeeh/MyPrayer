@@ -55,7 +55,7 @@ struct PrayerProvider: TimelineProvider {
         var pending: (Salah, String)?
         if let cur = PrayerTimesService.current(at: date, settings: settings) {
             let key = DayKey.of(date)
-            if st.log.prayed(cur, day: key) == nil { pending = (cur, key) }
+            if st.log.prayed(cur, day: key) == nil, !st.log.isMissed(cur, day: key) { pending = (cur, key) }
         }
         return PrayerEntry(date: date,
                            day: today,
@@ -210,16 +210,16 @@ struct PrayerWidgetView: View {
         }
     }
 
-    /// زر تفاعلي: يسجّل الصلاة الحالية ويفك القفل دون فتح التطبيق
+    /// «صلّيت»: يفتح صلاتي على نافذة التسجيل
     @ViewBuilder
     private var prayedButton: some View {
-        if let p = entry.pending {
-            Button(intent: MarkPrayedIntent(salah: p.salah, day: p.day)) {
+        if let p = entry.pending,
+           let url = URL(string: "myprayer://checkin?salah=\(p.salah.rawValue)&day=\(p.day)") {
+            Link(destination: url) {
                 Label("صلّيت \(p.salah.name)", systemImage: "checkmark.circle.fill")
                     .font(.caption.bold())
                     .frame(maxWidth: .infinity)
             }
-            .buttonStyle(.plain)
             .padding(.vertical, 6)
             .background(WTheme.gold.opacity(0.9), in: Capsule())
             .foregroundStyle(Theme.deep)

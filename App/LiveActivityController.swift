@@ -11,7 +11,12 @@ enum LiveActivityController {
             return
         }
         let state: PrayerActivityAttributes.ContentState
-        if let lock, !lock.isTest {
+        if let lock, !lock.isTest, let until = lock.snoozedUntil, until > Date() {
+            // أثناء «ذكّرني لاحقاً»: عدّ تنازلي حتى يعود القفل
+            state = .init(salahRaw: lock.salah.rawValue,
+                          title: String(localized: "القفل يرجع بعد"),
+                          time: until, locked: false)
+        } else if let lock, !lock.isTest {
             state = .init(salahRaw: lock.salah.rawValue,
                           title: String(localized: "التطبيقات مقفلة لصلاة \(lock.salah.name)"),
                           time: lock.since, locked: true)
@@ -20,7 +25,7 @@ enum LiveActivityController {
                           title: next.salah.name(on: next.time),
                           time: next.time, locked: false)
         }
-        let content = ActivityContent(state: state, staleDate: state.locked ? nil : next.time.addingTimeInterval(60))
+        let content = ActivityContent(state: state, staleDate: state.locked ? nil : state.time.addingTimeInterval(60))
         Task {
             if let current = activities.first {
                 await current.update(content)

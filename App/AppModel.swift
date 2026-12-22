@@ -124,10 +124,14 @@ final class AppModel {
         return MarkTarget(salah: s, day: day, isLate: late)
     }
 
+    /// Check-in: نهائي بعد مهلة التراجع (5 ثوانٍ)
     func markPrayed(_ s: Salah, day: String, at place: PrayedWhere) {
         let before = currentStreak
+        let lock = activeLock.flatMap { ($0.salah == s && $0.day == day) || $0.isTest ? $0 : nil }
         LockScheduler.markPrayed(s, day: day, at: place)
+        NotificationScheduler.clearDelivered(s, day: day)
         log = store.log
+        undo = UndoEntry(salah: s, day: day, lock: lock)
         refresh()
         SyncService.push()
         let after = currentStreak
@@ -136,22 +140,57 @@ final class AppModel {
 
     func isMissed(_ s: Salah, day: String) -> Bool { log.isMissed(s, day: day) }
 
-    /// «لم أصلِّ»: يقطع السلسلة (ولا يفك القفل)
+    /// «فاتتني»: يقطع السلسلة، ونهائي بعد مهلة التراجع
     func markMissed(_ s: Salah, day: String) {
         log = store.updateLog { $0.markMissed(s, day: day) }
         if s == .fajr { NotificationScheduler.cancelFajrRepeats(day: day) }
+        NotificationScheduler.clearDelivered(s, day: day)
+        undo = UndoEntry(salah: s, day: day, lock: nil)
         WidgetCenter.shared.reloadAllTimelines()
         SyncService.push()
     }
 
-    func unmark(_ s: Salah, day: String) {
-        log = store.updateLog { $0.unmark(s, day: day) }
-        WidgetCenter.shared.reloadAllTimelines()
+    /// آخر تسجيل يمكن التراجع عنه (يظهر شريط «تم التسجيل · تراجع»)
+    var undo: UndoEntry?
+
+    /// «تراجع»: يعيد الصلاة مفتوحة، ويعيد القفل إن كان قائماً ولم يخرج الوقت
+    func undoLast() {
+        guard let u = undo else { return }
+        undo = nil
+        log = store.updateLog { $0.unmark(u.salah, day: u.day) }
+        if let lock = u.lock { LockScheduler.restoreLock(lock) }
+        activeLock = store.activeLock
+        refresh()
         SyncService.push()
+    }
+
+    /// نافذة التسجيل المطلوبة من إشعار أو أداة (بلا قفل قائم لهذه الصلاة)
+    var checkInRequest: MarkTarget?
+
+    func requestCheckIn(_ s: Salah, day: String) {
+        reloadFromStore()
+        if let lock = activeLock, lock.salah == s, lock.day == day { return }
+        if log.prayed(s, day: day) != nil || log.isMissed(s, day: day) { return }
+        checkInRequest = markTarget(s, day: day)
+    }
+
+    /// «ذكّرني لاحقاً»: يفتح التطبيقات لمدة الإعداد ثم يعود القفل
+    func snooze() {
+        LockScheduler.snooze()
+        activeLock = store.activeLock
+        LiveActivityController.update(settings: settings, lock: activeLock)
     }
 
     /// إنجاز وصل إليه المستخدم الآن (يعرض احتفالاً)
     var milestone: Milestone?
+
+    struct UndoEntry: Identifiable, Equatable {
+        let id = UUID()
+        let salah: Salah
+        let day: String
+        /// القفل الذي رفعه هذا التسجيل
+        let lock: ActiveLock?
+    }
 
     // MARK: Lock
 
