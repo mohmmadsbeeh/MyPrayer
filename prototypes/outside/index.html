@@ -88,6 +88,9 @@ main{max-width:1240px;margin:0 auto;padding:24px 16px 56px;display:grid;grid-tem
 /* shield */
 .sh{position:absolute;inset:0;color:#fff;text-align:center;display:flex;flex-direction:column;align-items:center;transition:background .4s}
 .sh .ico{width:72px;height:72px;border-radius:16px;margin-top:150px}
+.sh .pic{width:128px;height:128px;border-radius:22px;overflow:hidden;margin-top:118px;display:none}
+.sh .pic canvas{width:100%;height:100%;display:block}
+.sh.pics .pic{display:block}.sh.pics #shIco{display:none}
 .sh h3{font-size:22px;margin:22px 0 6px;font-weight:700}
 .sh p{margin:0 30px;font-size:15px;opacity:.92;line-height:1.5}
 .sh .bt{margin-top:auto;width:100%;padding:0 22px 38px;display:grid;gap:6px}
@@ -178,13 +181,14 @@ main{max-width:1240px;margin:0 auto;padding:24px 16px 56px;display:grid;grid-tem
     <div class="phone"><div class="scr">
       <div class="sh" id="sh">
         <div class="sb" style="width:100%"><span class="clk">15:52</span><span>100%</span></div>
-        <span class="ico myico"></span>
+        <span class="ico myico" id="shIco"></span><span class="pic"><canvas data-hr=".8"></canvas></span>
         <h3>مقفل بواسطة صلاتي</h3>
         <p id="shs">حان وقت صلاة العصر. صلِّ ثم سجّل صلاتك لتُفتح التطبيقات.</p>
         <div class="bt"><button class="p1" type="button">صلّيت</button><button class="p2" type="button">إلغاء</button></div>
       </div>
     </div></div>
-    <p class="fine">شكل الأزرار والخط هون من iOS، ما منقدر نغيّرهم. منتحكم بس بالألوان والأيقونة والنصوص.</p>
+    <div class="tg"><div class="seg" id="shm"><button type="button" data-v="1" aria-pressed="true">صورة السما</button><button type="button" data-v="0" aria-pressed="false">أيقونة التطبيق</button></div></div>
+    <p class="fine">الصورة بتنرسم بلحظتها حسب وقت الصلاة، وبتنحط مكان الأيقونة بنص الشاشة. خلفية كاملة بصورة ما بتسمح فيها آبل. شكل الأزرار والخط هون من iOS، ما منقدر نغيّرهم. منتحكم بس بالألوان والأيقونة والنصوص.</p>
   </article>
 
   <article class="card">
@@ -245,7 +249,7 @@ const ICONS=[
 ];
 
 const $=i=>document.getElementById(i),$$=s=>[...document.querySelectorAll(s)];
-let cur=2,ico=0,exp=false;
+let cur=2,ico=0,exp=false,pic=true;
 $('pr').innerHTML=P.map((p,i)=>`<button type="button" data-i="${i}" aria-pressed="false"><i style="background:${p.sh}"></i>${p.n}</button>`).join('');
 $('icons').innerHTML=ICONS.map((x,i)=>`<button type="button" data-i="${i}" aria-pressed="false"><span class="ico">${x.svg.replace(/id="(g|m)(\d)"/g,'id="$1$2b'+i+'"').replace(/url\(#(g|m)(\d)\)/g,'url(#$1$2b'+i+')')}</span><span>${x.n}</span></button>`).join('');
 
@@ -269,6 +273,8 @@ function render(){
   $$('.myico').forEach((e,k)=>e.innerHTML=iconSvg(ico,'h'+k));
   $('big').innerHTML=[96,60,40].map((z,k)=>`<div><span class="ico" style="width:${z}px;height:${z}px">${iconSvg(ico,'z'+k)}</span>${z}</div>`).join('');
   $('lockPh').classList.toggle('exp',exp);
+  $('sh').classList.toggle('pics',pic);
+  $$('#shm button').forEach(b=>b.setAttribute('aria-pressed',(b.dataset.v==='1')===pic));
   $$('#isl button').forEach(b=>b.setAttribute('aria-pressed',(b.dataset.v==='1')===exp));
   $$('canvas').forEach(cv=>draw(cv,p.h));
 }
@@ -277,8 +283,9 @@ $('icons').addEventListener('click',e=>{const b=e.target.closest('button');if(b)
 $('isl').addEventListener('click',e=>{const b=e.target.closest('button');if(b){exp=b.dataset.v==='1';render()}});
 const ro=new ResizeObserver(()=>$$('canvas').forEach(cv=>draw(cv,P[cur].h)));
 $$('canvas').forEach(cv=>ro.observe(cv));
-function start(d){if(Number.isInteger(d.cur))cur=d.cur;if(Number.isInteger(d.ico))ico=d.ico;exp=!!d.exp;render()}
-window.claude?.hot?.snapshot?.(()=>({cur,ico,exp}));
+$('shm').addEventListener('click',e=>{const b=e.target.closest('button');if(b){pic=b.dataset.v==='1';render()}});
+function start(d){if(Number.isInteger(d.cur))cur=d.cur;if(Number.isInteger(d.ico))ico=d.ico;exp=!!d.exp;if(typeof d.pic==='boolean')pic=d.pic;render()}
+window.claude?.hot?.snapshot?.(()=>({cur,ico,exp,pic}));
 window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
 }
 </script>
