@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>صلاتي برّا التطبيق</title>
+<meta name="claude:search" content="نموذج يعرض كيف يظهر تطبيق صلاة بشكله الجديد خارج التطبيق: أداة الشاشة الرئيسية، النشاط الحي وDynamic Island على شاشة القفل، شاشة الحجب عند فتح تطبيق مقفل، وثلاثة خيارات لأيقونة التطبيق. يختار الزائر الصلاة فتتغير ألوان السماء في كل الشاشات، ويختار الأيقونة. ألوان فحمية مع سماء الصلاة.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#141312;--ink:#ECE6DA;--mute:#9b958b;--line:#2d2a27;--acc:#3F9A6E;--accl:#A8D5BC}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans Arabic",system-ui,sans-serif;overflow-x:clip}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible{outline:2px solid var(--accl);outline-offset:2px}
+.top{max-width:1240px;margin:0 auto;padding:32px 16px 8px;display:flex;flex-wrap:wrap;gap:20px 40px;align-items:end;justify-content:space-between}
+h1{font-size:clamp(30px,5vw,46px);line-height:1.05;margin:0 0 10px;font-weight:700}
+.lead{color:var(--mute);max-width:56ch;margin:0}
+.pr{display:flex;flex-wrap:wrap;gap:6px}
+.pr button{border:1px solid #3d3a36;border-radius:3px;background:transparent;min-height:44px;padding:6px 14px;font-weight:600;display:flex;gap:8px;align-items:center}
+.pr button i{width:12px;height:12px;border-radius:50%}
+.pr button[aria-pressed=true]{border-color:var(--ink);background:#1f1d1b}
+main{max-width:1240px;margin:0 auto;padding:24px 16px 56px;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr));gap:40px 28px}
+.card h2{font-size:20px;margin:0 0 4px;font-weight:700}
+.card>p{margin:0 0 16px;color:var(--mute);font-size:15px;min-height:3.1em}
+.fine{font-size:13px;color:var(--mute);margin:14px 0 0}
+.phone{width:100%;max-width:320px;aspect-ratio:9/19.5;border-radius:46px;background:#050505;position:relative;margin-inline:auto;box-shadow:0 0 0 1px #3a3633,0 30px 60px rgba(0,0,0,.5)}
+.scr{position:absolute;inset:9px;border-radius:38px;overflow:hidden}
+.sb{display:flex;justify-content:space-between;padding:14px 26px 0;font-size:13px;font-weight:600;direction:ltr;color:#fff;position:relative;z-index:2}
+.isl{position:absolute;top:10px;left:50%;transform:translateX(-50%);width:96px;height:30px;border-radius:20px;background:#000;z-index:3}
+
+/* home screen */
+.home{background:linear-gradient(170deg,#2a2e3a,#16171b 55%,#0e0e10)}
+.hs{padding:26px 18px 0;display:grid;gap:18px}
+.w{border-radius:22px;overflow:hidden;background:#141312;color:var(--ink);position:relative}
+.wm{height:150px;display:grid;grid-template-rows:64px 1fr}
+.band{position:relative}
+.band canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.band .t{position:absolute;inset:0;display:flex;justify-content:space-between;align-items:center;padding:0 16px;color:#fff;text-shadow:0 1px 10px rgba(0,0,0,.35)}
+.band b{font-size:19px;font-weight:700}
+.band span{font-size:13px}
+.cols{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));align-items:center;padding:0 6px}
+.cols div{text-align:center;font-size:13px;line-height:1.35;padding:6px 0;border-bottom:2px solid transparent}
+.cols div small{display:block;color:var(--mute);font-size:13px;font-variant-numeric:tabular-nums}
+.cols .cur{border-bottom-color:var(--acc)}
+.cols .cur small{color:var(--ink)}
+.row2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px}
+.ws{aspect-ratio:1;display:grid;grid-template-rows:52% 1fr}
+.ws .n{padding:6px 14px 0}
+.ws .n b{display:block;font-size:19px;line-height:1.2}
+.ws .n span{font-size:13px;color:var(--mute)}
+.apps{display:grid;grid-template-columns:1fr 1fr;gap:12px 10px;align-content:start}
+.app{display:grid;justify-items:center;gap:4px;font-size:13px;color:#fff}
+.ico{width:58px;height:58px;border-radius:13px;overflow:hidden;display:block}
+.ico svg{display:block;width:100%;height:100%}
+.blank{background:#3a3d46}
+.wl{font-size:13px;color:#d6d3cc;text-align:center;margin-top:-10px}
+
+/* lock screen */
+.lock{background:linear-gradient(180deg,#1b2030,#2b2a3a 50%,#121216)}
+.lk{position:absolute;inset:0;color:#fff;text-align:center}
+.lk .d{margin:58px 0 0;font-size:16px;font-weight:500;opacity:.9}
+.lk .clock{font-size:76px;font-weight:600;line-height:1;margin:2px 0 0;letter-spacing:-1px}
+.la{position:absolute;inset:auto 12px 86px;border-radius:22px;background:rgba(20,19,18,.94);overflow:hidden;text-align:start}
+.la .strip{height:4px}
+.la .in{padding:12px 16px 14px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;align-items:end}
+.la b{font-size:21px;line-height:1.1}
+.la .cd{font-size:26px;font-weight:600;font-variant-numeric:tabular-nums;line-height:1;text-align:end}
+.la small{font-size:13px;color:var(--mute)}
+.la small.e{text-align:end}
+.la button,.dx button{grid-column:1/-1;margin-top:10px;height:40px;border:0;border-radius:3px;background:var(--ink);color:#141312;font-weight:700}
+.fl{position:absolute;inset:auto 0 22px;display:flex;justify-content:space-between;padding:0 40px}
+.fl i{width:46px;height:46px;border-radius:50%;background:rgba(255,255,255,.14);display:block}
+.dic{position:absolute;top:10px;left:50%;transform:translateX(-50%);height:32px;border-radius:20px;background:#000;z-index:3;display:flex;align-items:center;justify-content:space-between;gap:46px;padding:0 12px;color:#fff;font-size:13px;font-weight:600;white-space:nowrap}
+.dic span{display:flex;align-items:center;gap:6px}
+.dic i{width:10px;height:10px;border-radius:50%}
+.dic .c{font-variant-numeric:tabular-nums;color:var(--accl)}
+.dx{position:absolute;top:8px;inset-inline:10px;border-radius:34px;background:#000;z-index:3;padding:16px 20px 16px;color:#fff;display:none;grid-template-columns:minmax(0,1fr) auto;gap:0 10px;align-items:end}
+.dx b{font-size:20px}
+.dx .cd{font-size:24px;font-weight:600;font-variant-numeric:tabular-nums;color:var(--accl)}
+.dx small{font-size:13px;color:#aaa}
+.exp .lk .d,.exp .lk .clock{visibility:hidden}.exp .dx{display:grid}.exp .dic{display:none}
+.tg{display:flex;justify-content:center;margin-top:14px}
+.seg{display:inline-flex;border:1px solid #3d3a36;border-radius:3px;overflow:hidden}
+.seg button{border:0;background:transparent;padding:0 16px;height:44px;color:var(--mute)}
+.seg button[aria-pressed=true]{background:var(--ink);color:#141312;font-weight:600}
+
+/* shield */
+.sh{position:absolute;inset:0;color:#fff;text-align:center;display:flex;flex-direction:column;align-items:center;transition:background .4s}
+.sh .ico{width:72px;height:72px;border-radius:16px;margin-top:150px}
+.sh h3{font-size:22px;margin:22px 0 6px;font-weight:700}
+.sh p{margin:0 30px;font-size:15px;opacity:.92;line-height:1.5}
+.sh .bt{margin-top:auto;width:100%;padding:0 22px 38px;display:grid;gap:6px}
+.sh .p1{height:50px;border:0;border-radius:14px;background:var(--ink);color:#141312;font-weight:600;font-size:17px}
+.sh .p2{height:44px;border:0;background:none;color:#fff;font-size:17px}
+
+/* icons */
+.icons{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.icons button{border:1px solid #3d3a36;border-radius:3px;background:transparent;padding:16px 8px 12px;display:grid;justify-items:center;gap:10px}
+.icons button[aria-pressed=true]{border-color:var(--ink);background:#1f1d1b}
+.icons .ico{width:min(100%,96px);height:auto;aspect-ratio:1;border-radius:22.5%}
+.icons span{font-size:14px;font-weight:600;line-height:1.3}
+.big{display:flex;justify-content:center;gap:22px;margin-top:26px;align-items:end}
+.big .ico{border-radius:22.5%}
+.big div{display:grid;justify-items:center;gap:6px;font-size:13px;color:var(--mute)}
+@media (prefers-reduced-motion:reduce){.sh{transition:none}}
+</style>
+</head>
+<body>
+<header class="top">
+  <div>
+    <h1>صلاتي برّا التطبيق</h1>
+    <p class="lead">الأداة، والنشاط الحي، وشاشة الحجب، والأيقونة، كلها بالشكل A ولون سما الصلاة. اختار صلاة وشوف كيف بيتغيّر كل شي مع بعض.</p>
+  </div>
+  <div class="pr" id="pr" aria-label="الصلاة"></div>
+</header>
+
+<main>
+  <article class="card">
+    <h2>الأداة على الشاشة الرئيسية</h2>
+    <p>شريط بلون سما الصلاة الحالية، والصلوات تحت بأسطر رفيعة. ما فيها حركة، بيتغيّر لونها مع كل صلاة.</p>
+    <div class="phone"><div class="scr home">
+      <div class="isl"></div>
+      <div class="sb"><span class="clk">15:52</span><span>100%</span></div>
+      <div class="hs">
+        <div class="w wm">
+          <div class="band"><canvas data-hr=".9"></canvas><div class="t"><b class="pn">العصر</b><span class="left">باقي 2:51 حتى المغرب</span></div></div>
+          <div class="cols" id="cols"></div>
+        </div>
+        <div class="wl">صلاتي</div>
+        <div class="row2">
+          <div>
+            <div class="w ws">
+              <div class="band"><canvas data-hr=".9"></canvas></div>
+              <div class="n"><b class="pn">العصر</b><span class="left2">2:51 حتى المغرب</span></div>
+            </div>
+          </div>
+          <div class="apps">
+            <div class="app"><span class="ico myico"></span>صلاتي</div>
+            <div class="app"><span class="ico blank"></span></div>
+            <div class="app"><span class="ico blank"></span></div>
+            <div class="app"><span class="ico blank"></span></div>
+          </div>
+        </div>
+      </div>
+    </div></div>
+    <p class="fine">زوايا الأداة نفسها من iOS، والمحتوى جوّاها بلا بطاقات ولا تدوير.</p>
+  </article>
+
+  <article class="card">
+    <h2>النشاط الحي وDynamic Island</h2>
+    <p>على شاشة القفل: فحمي بخط رفيع بلون السما، والعدّ التنازلي، وزر «صلّيت». بالـ Dynamic Island: الاسم والوقت الباقي بس.</p>
+    <div class="phone" id="lockPh"><div class="scr lock">
+      <div class="dic"><span><i class="dot"></i><span class="pn">العصر</span></span><span class="c cdv">2:51</span></div>
+      <div class="dx"><div><small>حان وقت صلاة</small><br><b class="pn">العصر</b></div><div><span class="cd cdv">2:51</span><br><small class="nxl">حتى المغرب</small></div><button type="button">صلّيت</button></div>
+      <div class="sb"><span>&nbsp;</span><span>100%</span></div>
+      <div class="lk">
+        <p class="d">الثلاثاء ٢٢ كانون الأول</p>
+        <p class="clock clk">15:52</p>
+        <div class="la">
+          <div class="strip"></div>
+          <div class="in">
+            <b class="pn">العصر</b><span class="cd cdv">2:51</span>
+            <small>حان وقتها</small><small class="e nxl">حتى المغرب</small>
+            <button type="button">صلّيت</button>
+          </div>
+        </div>
+        <div class="fl"><i></i><i></i></div>
+      </div>
+    </div></div>
+    <p class="fine">الجزيرة بتطلع فوق لما تكون جوّا أي تطبيق تاني، والنشاط الحي تحت على شاشة القفل. هون حطّيناهم بنفس التلفون لتشوفهم سوا.</p>
+    <div class="tg"><div class="seg" id="isl"><button type="button" data-v="0" aria-pressed="true">الجزيرة مصغّرة</button><button type="button" data-v="1" aria-pressed="false">موسّعة</button></div></div>
+  </article>
+
+  <article class="card">
+    <h2>شاشة الحجب (Shield)</h2>
+    <p>بتطلع لما تفتح تطبيق مقفل. خلفيتها بلون سما الصلاة، لأن آبل بتسمح بلون واحد بس، بلا تدرّج ولا صورة.</p>
+    <div class="phone"><div class="scr">
+      <div class="sh" id="sh">
+        <div class="sb" style="width:100%"><span class="clk">15:52</span><span>100%</span></div>
+        <span class="ico myico"></span>
+        <h3>مقفل بواسطة صلاتي</h3>
+        <p id="shs">حان وقت صلاة العصر. صلِّ ثم سجّل صلاتك لتُفتح التطبيقات.</p>
+        <div class="bt"><button class="p1" type="button">صلّيت</button><button class="p2" type="button">إلغاء</button></div>
+      </div>
+    </div></div>
+    <p class="fine">شكل الأزرار والخط هون من iOS، ما منقدر نغيّرهم. منتحكم بس بالألوان والأيقونة والنصوص.</p>
+  </article>
+
+  <article class="card">
+    <h2>أيقونة التطبيق</h2>
+    <p>تلات خيارات من روح السما والمسجد. اختار وحدة، وبتتغيّر بالشاشة الرئيسية وبشاشة الحجب.</p>
+    <div class="icons" id="icons"></div>
+    <div class="big" id="big"></div>
+  </article>
+</main>
+
+<script>
+{
+const P=[
+  {n:'الفجر',t:'05:41',sh:'#3E4C8A'},
+  {n:'الظهر',t:'12:48',sh:'#4F8FBF'},
+  {n:'العصر',t:'15:52',sh:'#B8892F'},
+  {n:'المغرب',t:'18:44',sh:'#B9532E'},
+  {n:'العشاء',t:'20:18',sh:'#1D2747'}
+];
+P.forEach(p=>{const [a,b]=p.t.split(':');p.h=+a+b/60});
+const K=[[0,'#050816','#0a1030','#161c3c'],[4.6,'#0a1230','#1f2a5a','#463c6c'],[5.5,'#1c2c5e','#6b5b8e','#e58e62'],[6.5,'#3d6aa8','#9fb6d6','#f6c08a'],[9,'#3f84c6','#86bce6','#cfe6f5'],[13,'#2c7cc8','#6fb2e8','#bfe0f6'],[15.8,'#3a7fbe','#8dbfe2','#efd8a8'],[17.8,'#3d5f9a','#c08a7a','#f3a55c'],[18.8,'#2a2f66','#a24f6a','#f07a45'],[19.6,'#141a44','#3c2f63','#7a4060'],[20.5,'#070c24','#0f1638','#1c2448'],[24,'#050816','#0a1030','#161c3c']];
+const SR=5.4,SS=18.95,MR=19.3,ML=10.6;
+const wrap=h=>((h%24)+24)%24;
+const hex=s=>[1,3,5].map(i=>parseInt(s.slice(i,i+2),16));
+const mix=(a,b,t)=>a.map((v,i)=>Math.round(v+(b[i]-v)*t));
+const rgb=(c,a=1)=>`rgba(${c[0]},${c[1]},${c[2]},${a})`;
+const dur=d=>{let m=Math.round(d*60);return Math.floor(m/60)+':'+String(m%60).padStart(2,'0')};
+function skyAt(h){h=wrap(h);let i=0;while(K[i+1][0]<h)i++;const a=K[i],b=K[i+1];let t=(h-a[0])/(b[0]-a[0]);t=t*t*(3-2*t);return [1,2,3].map(j=>mix(hex(a[j]),hex(b[j]),t))}
+function night(h){h=wrap(h);if(h>=20.4||h<=4.4)return 1;if(h>19&&h<20.4)return (h-19)/1.4;if(h>4.4&&h<5.9)return 1-(h-4.4)/1.5;return 0}
+let seed=11;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
+const STARS=Array.from({length:60},()=>({x:rnd(),y:rnd()**1.4,r:.4+rnd()*1,b:.4+rnd()*.6}));
+const dpr=Math.min(2,window.devicePixelRatio||1);
+const mc=document.createElement('canvas');
+function moonImg(r){const s=Math.ceil(r*2+6);mc.width=mc.height=s;const m=mc.getContext('2d');m.fillStyle='#f4efe0';m.beginPath();m.arc(s/2,s/2,r,0,7);m.fill();m.globalCompositeOperation='destination-out';m.beginPath();m.arc(s/2+r*.48,s/2-r*.22,r*.9,0,7);m.fill();m.globalCompositeOperation='source-over';return mc}
+
+function draw(cv,H){
+  const w=cv.width=Math.round(cv.clientWidth*dpr),h=cv.height=Math.round(cv.clientHeight*dpr);if(!w||!h)return;
+  const c=cv.getContext('2d'),hy=h*(+cv.dataset.hr),s=skyAt(H),n=night(H),arc=hy*.85,u=Math.min(w,h*2.2);
+  const g=c.createLinearGradient(0,0,0,hy);g.addColorStop(0,rgb(s[0]));g.addColorStop(.62,rgb(s[1]));g.addColorStop(1,rgb(s[2]));c.fillStyle=g;c.fillRect(0,0,w,h);
+  if(n>0)for(const st of STARS){c.fillStyle=`rgba(255,250,235,${n*st.b})`;c.beginPath();c.arc(st.x*w,st.y*hy*.9,st.r*dpr,0,7);c.fill()}
+  const sp=(wrap(H)-SR)/(SS-SR),sr=u*.06;
+  if(sp>-.15&&sp<1.15){const e=Math.max(0,Math.sin(Math.PI*sp)),low=1-e,x=w*(.1+.8*sp),y=hy-Math.sin(Math.PI*sp)*arc;
+    const hg=c.createRadialGradient(x,hy,0,x,hy,w*.7);hg.addColorStop(0,`rgba(255,150,80,${.55*low**2})`);hg.addColorStop(1,'rgba(255,150,80,0)');c.fillStyle=hg;c.fillRect(0,0,w,hy);
+    const col=mix([255,165,90],[255,248,226],Math.min(1,e*1.6)),R=sr*(3.5+2*low);
+    const gl=c.createRadialGradient(x,y,sr*.6,x,y,R);gl.addColorStop(0,rgb(col,.5));gl.addColorStop(1,rgb(col,0));c.fillStyle=gl;c.beginPath();c.arc(x,y,R,0,7);c.fill();
+    c.fillStyle=rgb(col);c.beginPath();c.arc(x,y,sr,0,7);c.fill()}
+  const mp=wrap(H-MR)/ML;
+  if(mp<=1){const x=w*(.14+.72*mp),y=hy-Math.sin(Math.PI*mp)*arc*.8,r=u*.045,im=moonImg(r);c.globalAlpha=Math.min(1,.3+n);c.drawImage(im,x-im.width/2,y-im.height/2);c.globalAlpha=1}
+  c.fillStyle='#141312';c.beginPath();c.moveTo(0,hy+u*.01);c.quadraticCurveTo(w*.3,hy-u*.05,w*.5,hy);c.lineTo(w,hy-u*.008);c.lineTo(w,h);c.lineTo(0,h);c.closePath();c.fill();
+  const mx=w*.5-u*.13;c.fillRect(mx,hy-u*.06,u*.2,u*.065);c.beginPath();c.arc(mx+u*.1,hy-u*.06,u*.07,Math.PI,0);c.fill();
+  c.fillRect(mx+u*.235,hy-u*.25,u*.024,u*.255);c.beginPath();c.moveTo(mx+u*.233,hy-u*.25);c.lineTo(mx+u*.247,hy-u*.3);c.lineTo(mx+u*.261,hy-u*.25);c.fill();
+}
+
+const ICONS=[
+ {n:'مسجد عالغروب',svg:`<svg viewBox="0 0 100 100"><defs><linearGradient id="g1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2a2f66"/><stop offset=".55" stop-color="#a24f6a"/><stop offset="1" stop-color="#f07a45"/></linearGradient></defs><rect width="100" height="100" fill="url(#g1)"/><circle cx="30" cy="70" r="11" fill="#ffc07a"/><path d="M0 76 Q30 70 52 75 L100 73 V100 H0Z" fill="#141312"/><rect x="45" y="64" width="28" height="12" fill="#141312"/><path d="M47 64 A12 12 0 0 1 71 64Z" fill="#141312"/><rect x="58.4" y="47" width="1.2" height="6" fill="#141312"/><rect x="78" y="38" width="5" height="38" fill="#141312"/><path d="M77.6 38 L80.5 30 L83.4 38Z" fill="#141312"/><rect x="76.5" y="48" width="8" height="1.8" fill="#141312"/></svg>`},
+ {n:'هلال فوق مئذنة',svg:`<svg viewBox="0 0 100 100"><defs><linearGradient id="g2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#070c24"/><stop offset="1" stop-color="#1f2a5a"/></linearGradient><mask id="m2"><rect width="100" height="100" fill="#fff"/><circle cx="58" cy="25" r="12.5" fill="#000"/></mask></defs><rect width="100" height="100" fill="url(#g2)"/><g fill="#fff" opacity=".7"><circle cx="18" cy="20" r=".9"/><circle cx="80" cy="14" r=".7"/><circle cx="84" cy="42" r=".9"/><circle cx="14" cy="48" r=".7"/><circle cx="28" cy="34" r=".5"/></g><circle cx="50" cy="30" r="14" fill="#f4efe0" mask="url(#m2)"/><g fill="#ECE6DA"><path d="M45.5 58 L50 49 L54.5 58Z"/><rect x="46" y="58" width="8" height="42"/><rect x="43.5" y="68" width="13" height="2.4"/></g><rect x="49" y="74" width="2" height="5" rx="1" fill="#f2b66b"/></svg>`},
+ {n:'شمس على قوس',svg:`<svg viewBox="0 0 100 100"><rect width="100" height="100" fill="#141312"/><path d="M18 66 A32 32 0 0 1 82 66" fill="none" stroke="#5c574f" stroke-width="1.6" stroke-dasharray="3 3"/><circle cx="72" cy="42" r="8" fill="#e9a54a"/><circle cx="72" cy="42" r="14" fill="#e9a54a" opacity=".16"/><rect x="12" y="66" width="76" height="2" fill="#ECE6DA"/><circle cx="18" cy="67" r="2.6" fill="#3F9A6E"/></svg>`}
+];
+
+const $=i=>document.getElementById(i),$$=s=>[...document.querySelectorAll(s)];
+let cur=2,ico=0,exp=false;
+$('pr').innerHTML=P.map((p,i)=>`<button type="button" data-i="${i}" aria-pressed="false"><i style="background:${p.sh}"></i>${p.n}</button>`).join('');
+$('icons').innerHTML=ICONS.map((x,i)=>`<button type="button" data-i="${i}" aria-pressed="false"><span class="ico">${x.svg.replace(/id="(g|m)(\d)"/g,'id="$1$2b'+i+'"').replace(/url\(#(g|m)(\d)\)/g,'url(#$1$2b'+i+')')}</span><span>${x.n}</span></button>`).join('');
+
+function iconSvg(i,tag){return ICONS[i].svg.replace(/id="(g|m)(\d)"/g,'id="$1$2'+tag+'"').replace(/url\(#(g|m)(\d)\)/g,'url(#$1$2'+tag+')')}
+function render(){
+  const p=P[cur],nx=P[(cur+1)%5],left=dur(wrap(nx.h-p.h-0.017));
+  $$('#pr button').forEach((b,j)=>b.setAttribute('aria-pressed',j===cur));
+  $$('#icons button').forEach((b,j)=>b.setAttribute('aria-pressed',j===ico));
+  $$('.pn').forEach(e=>e.textContent=p.n);
+  $$('.clk').forEach(e=>e.textContent=String(Math.floor(p.h)).padStart(2,'0')+':'+String(Math.round((p.h%1)*60)+1).padStart(2,'0'));
+  $$('.left').forEach(e=>e.textContent='باقي '+left+' حتى '+nx.n);
+  $$('.left2').forEach(e=>e.textContent='باقي '+left);
+  $$('.cdv').forEach(e=>e.textContent=left);
+  $$('.nxl').forEach(e=>e.textContent='حتى '+nx.n);
+  $('cols').innerHTML=P.map((q,j)=>`<div class="${j===cur?'cur':''}">${q.n}<small>${q.t}</small></div>`).join('');
+  const s=skyAt(p.h);
+  $$('.strip').forEach(e=>e.style.background=`linear-gradient(90deg,${rgb(s[2])},${rgb(s[1])},${rgb(s[0])})`);
+  $$('.dot').forEach(e=>e.style.background=rgb(s[2]));
+  $('sh').style.background=p.sh;
+  $('shs').textContent='حان وقت صلاة '+p.n+'. صلِّ ثم سجّل صلاتك لتُفتح التطبيقات.';
+  $$('.myico').forEach((e,k)=>e.innerHTML=iconSvg(ico,'h'+k));
+  $('big').innerHTML=[96,60,40].map((z,k)=>`<div><span class="ico" style="width:${z}px;height:${z}px">${iconSvg(ico,'z'+k)}</span>${z}</div>`).join('');
+  $('lockPh').classList.toggle('exp',exp);
+  $$('#isl button').forEach(b=>b.setAttribute('aria-pressed',(b.dataset.v==='1')===exp));
+  $$('canvas').forEach(cv=>draw(cv,p.h));
+}
+$('pr').addEventListener('click',e=>{const b=e.target.closest('button');if(b){cur=+b.dataset.i;render()}});
+$('icons').addEventListener('click',e=>{const b=e.target.closest('button');if(b){ico=+b.dataset.i;render()}});
+$('isl').addEventListener('click',e=>{const b=e.target.closest('button');if(b){exp=b.dataset.v==='1';render()}});
+const ro=new ResizeObserver(()=>$$('canvas').forEach(cv=>draw(cv,P[cur].h)));
+$$('canvas').forEach(cv=>ro.observe(cv));
+function start(d){if(Number.isInteger(d.cur))cur=d.cur;if(Number.isInteger(d.ico))ico=d.ico;exp=!!d.exp;render()}
+window.claude?.hot?.snapshot?.(()=>({cur,ico,exp}));
+window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
+}
+</script>
+</body>
+</html>
