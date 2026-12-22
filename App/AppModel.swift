@@ -12,6 +12,8 @@ final class AppModel {
 
     private(set) var settings: AppSettings
     private(set) var log: PrayerLog
+    /// السلسلة محسوبة مرة واحدة عند تغيّر السجل
+    private(set) var streakRun: Streaks.Run
     private(set) var mosque: Mosque?
     private(set) var selection: FamilyActivitySelection
     private(set) var activeLock: ActiveLock?
@@ -23,6 +25,7 @@ final class AppModel {
     init() {
         settings = store.settings
         log = store.log
+        streakRun = Streaks.run(log: store.log)
         mosque = store.mosque
         selection = store.selection
         activeLock = store.activeLock
@@ -35,7 +38,8 @@ final class AppModel {
     func refresh() {
         screenTimeStatus = AuthorizationCenter.shared.authorizationStatus
         screenTimeRevoked = settings.lockEnabled && screenTimeStatus != .approved
-        log = store.log
+        let stored = store.log
+        if stored != log { setLog(stored) }
         LockScheduler.syncNow()
         LockScheduler.reschedule()
         NotificationScheduler.reschedule()
@@ -48,7 +52,7 @@ final class AppModel {
     /// استقبال تغييرات iCloud
     func reloadFromStore() {
         settings = store.settings
-        log = store.log
+        setLog(store.log)
         mosque = store.mosque
         refresh()
     }
@@ -124,30 +128,65 @@ final class AppModel {
         return MarkTarget(salah: s, day: day, isLate: late)
     }
 
-    /// Check-in: نهائي بعد مهلة التراجع (5 ثوانٍ)
+    private func setLog(_ new: PrayerLog) {
+        log = new
+        streakRun = Streaks.run(log: new)
+    }
+
+    /// Check-in: الشاشة تتحدّث فوراً، والباقي (فك القفل، الإشعارات، الأدوات) بعدها مجمَّعاً.
+    /// نهائي بعد مهلة التراجع (5 ثوانٍ).
     func markPrayed(_ s: Salah, day: String, at place: PrayedWhere) {
-        let before = currentStreak
+        let before = streakRun.current
         let lock = activeLock.flatMap { ($0.salah == s && $0.day == day) || $0.isTest ? $0 : nil }
-        LockScheduler.markPrayed(s, day: day, at: place)
-        NotificationScheduler.clearDelivered(s, day: day)
-        log = store.log
+        setLog(store.updateLog { $0.mark(s, day: day, at: place) })
+        if lock != nil { activeLock = nil }
         undo = UndoEntry(salah: s, day: day, lock: lock)
+        let after = streakRun.current
+        if after > before, let m = Milestone.reached(after) { milestone = m }
+        deferSync {
+            LockScheduler.afterCheckIn(s, day: day)
+            NotificationScheduler.clearDelivered(s, day: day)
+        }
+    }
+
+    // MARK: Background sync
+
+    private var pendingJobs: [() -> Void] = []
+    private var syncTask: Task<Void, Never>?
+
+    /// يؤجّل العمل الثقيل لما بعد رسم الشاشة، ويجمع عدة تسجيلات متتالية في إعادة جدولة واحدة
+    private func deferSync(_ job: @escaping () -> Void) {
+        pendingJobs.append(job)
+        syncTask?.cancel()
+        syncTask = Task { [weak self] in
+            try? await Task.sleep(for: .milliseconds(30))
+            guard !Task.isCancelled else { return }
+            self?.flushSync()
+        }
+    }
+
+    private func flushSync() {
+        syncTask?.cancel()
+        syncTask = nil
+        let jobs = pendingJobs
+        pendingJobs = []
+        guard !jobs.isEmpty else { return }
+        jobs.forEach { $0() }
         refresh()
         SyncService.push()
-        let after = currentStreak
-        if after > before, let m = Milestone.reached(after) { milestone = m }
     }
 
     func isMissed(_ s: Salah, day: String) -> Bool { log.isMissed(s, day: day) }
 
     /// «فاتتني»: يقطع السلسلة، ونهائي بعد مهلة التراجع
     func markMissed(_ s: Salah, day: String) {
-        log = store.updateLog { $0.markMissed(s, day: day) }
-        if s == .fajr { NotificationScheduler.cancelFajrRepeats(day: day) }
-        NotificationScheduler.clearDelivered(s, day: day)
+        setLog(store.updateLog { $0.markMissed(s, day: day) })
         undo = UndoEntry(salah: s, day: day, lock: nil)
-        WidgetCenter.shared.reloadAllTimelines()
-        SyncService.push()
+        deferSync {
+            if s == .fajr { NotificationScheduler.cancelFajrRepeats(day: day) }
+            NotificationScheduler.clearDelivered(s, day: day)
+            WidgetCenter.shared.reloadAllTimelines()
+        }
     }
 
     /// آخر تسجيل يمكن التراجع عنه (يظهر شريط «تم التسجيل · تراجع»)
@@ -157,7 +196,8 @@ final class AppModel {
     func undoLast() {
         guard let u = undo else { return }
         undo = nil
-        log = store.updateLog { $0.unmark(u.salah, day: u.day) }
+        flushSync()
+        setLog(store.updateLog { $0.unmark(u.salah, day: u.day) })
         if let lock = u.lock { LockScheduler.restoreLock(lock) }
         activeLock = store.activeLock
         refresh()
@@ -314,9 +354,8 @@ final class AppModel {
     func count(on date: Date) -> Int { log.count(day: DayKey.of(date)) }
     func onTimeCount(on date: Date) -> Int { log.onTimeCount(day: DayKey.of(date)) }
 
-    var currentStreak: Int { Streaks.current(log: log) }
+    var currentStreak: Int { streakRun.current }
     var bestStreak: Int { Streaks.best(log: log) }
-    var streakRun: Streaks.Run { Streaks.run(log: log) }
 
     func lastDays(_ n: Int) -> [Date] {
         let cal = DayKey.calendar
@@ -368,7 +407,7 @@ final class AppModel {
         store.eraseAll()
         SyncService.eraseCloud()
         settings = AppSettings()
-        log = PrayerLog()
+        setLog(PrayerLog())
         mosque = nil
         selection = FamilyActivitySelection()
         activeLock = nil

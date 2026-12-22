@@ -1,10 +1,13 @@
 import SwiftUI
 import UIKit
 
+/// شاشة اليوم بالشكل A «جدول مسجد مطبوع»: بلا بطاقات، أسطر بخط رفيع،
+/// والصلاة الحالية عليها خط أخضر جانبي.
 struct TodayView: View {
     @Environment(AppModel.self) private var model
     @State private var dayOffset = 0
     @State private var showLocation = false
+    @State private var target: MarkTarget?
 
     var body: some View {
         NavigationStack {
@@ -12,14 +15,14 @@ struct TodayView: View {
             TimelineView(.everyMinute) { ctx in
                 let now = ctx.date
                 ScrollView {
-                    VStack(spacing: 16) {
+                    VStack(alignment: .leading, spacing: 0) {
                         topBar
-                        if model.screenTimeRevoked { ScreenTimeRevokedBanner() }
-                        StreakHeader(now: now)
-                        quickTiles
-                        DayPrayersCard(dayOffset: $dayOffset, now: now)
+                        if model.screenTimeRevoked { ScreenTimeRevokedBanner().padding(.top, 12) }
+                        TodayHeader(now: now)
+                        DayPrayers(dayOffset: $dayOffset, now: now, target: $target)
+                        links
                     }
-                    .padding(.horizontal, 18)
+                    .padding(.horizontal, 20)
                     .padding(.bottom, 24)
                 }
                 .scrollIndicators(.hidden)
@@ -27,138 +30,120 @@ struct TodayView: View {
             }
             .toolbar(.hidden, for: .navigationBar)
             .sheet(isPresented: $showLocation) { CitySearchView() }
+            .sheet(item: $target) { t in CheckInSheet(target: t) }
         }
+        .foregroundStyle(Theme.paper)
     }
 
-    // MARK: الشعار + زر الموقع
+    // MARK: الاسم + الموقع
 
     private var topBar: some View {
         HStack(spacing: 10) {
-            Image("Logo")
-                .resizable()
-                .frame(width: 30, height: 30)
-                .accessibilityHidden(true)
-            Text("صلاتي").font(.app(.title2, .bold)).foregroundStyle(.white)
+            Text("صلاتي").font(.app(.headline, .bold))
             Spacer()
             Button { showLocation = true } label: {
-                HStack(spacing: 6) {
-                    Image(systemName: model.settings.manualLocation ? "mappin.circle.fill" : "location.fill")
-                        .foregroundStyle(Theme.brand)
+                HStack(spacing: 5) {
+                    Image(systemName: model.settings.manualLocation ? "mappin" : "location")
                     Text(model.settings.placeName.isEmpty ? String(localized: "الموقع") : model.settings.placeName)
                         .lineLimit(1)
-                        .foregroundStyle(.white)
-                    Image(systemName: "chevron.forward").font(.caption.bold()).foregroundStyle(.white.opacity(0.6))
+                    Image(systemName: "chevron.down").font(.caption2)
                 }
-                .font(.app(.subheadline, .medium))
-                .padding(.horizontal, 14)
-                .padding(.vertical, 8)
-                .background(Theme.card, in: Capsule())
+                .font(.app(.footnote))
+                .foregroundStyle(Theme.paperMute)
+                .frame(minHeight: 44)
             }
-            .buttonStyle(PressableStyle())
+            .buttonStyle(.plain)
             .accessibilityLabel(Text("تغيير الموقع"))
         }
-        .padding(.top, 6)
+        .padding(.top, 4)
     }
 
     // MARK: القبلة + الهجري
 
-    private var quickTiles: some View {
-        HStack(spacing: 12) {
-            NavigationLink { QiblaView() } label: {
-                tile(caption: "أرني", title: "القبلة", icon: "safari.fill")
-            }
-            NavigationLink { HijriCalendarView() } label: {
-                tile(caption: "التقويم", title: "الهجري", icon: "calendar")
-            }
+    private var links: some View {
+        HStack(spacing: 10) {
+            NavigationLink { QiblaView() } label: { link("القبلة", "location.north.line") }
+            NavigationLink { HijriCalendarView() } label: { link("التقويم الهجري", "calendar") }
         }
-        .buttonStyle(PressableStyle())
+        .buttonStyle(.plain)
+        .padding(.top, 24)
     }
 
-    private func tile(caption: LocalizedStringKey, title: LocalizedStringKey, icon: String) -> some View {
-        HStack {
-            VStack(alignment: .leading, spacing: 0) {
-                Text(caption).font(.app(.footnote)).foregroundStyle(.white.opacity(0.55))
-                Text(title).font(.app(.title3, .medium)).foregroundStyle(.white)
-            }
-            Spacer(minLength: 4)
-            Image(systemName: icon)
-                .font(.system(size: 18, weight: .semibold))
-                .foregroundStyle(Theme.brand)
-                .frame(width: 46, height: 46)
-                .background(Theme.rowButton, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-        }
-        .padding(.leading, 16)
-        .padding(.trailing, 12)
-        .padding(.vertical, 12)
-        .background(Theme.card, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+    private func link(_ title: LocalizedStringKey, _ icon: String) -> some View {
+        Label(title, systemImage: icon)
+            .font(.app(.subheadline, .medium))
+            .frame(maxWidth: .infinity, minHeight: 46)
+            .overlay(RoundedRectangle(cornerRadius: Theme.corner).stroke(Theme.outline, lineWidth: 1))
+            .contentShape(Rectangle())
     }
 }
 
-/// زر يصغر قليلاً عند الضغط
+/// زر بلا حركة نطّاطة: يخفت قليلاً عند الضغط
 struct PressableStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .scaleEffect(configuration.isPressed ? 0.97 : 1)
-            .opacity(configuration.isPressed ? 0.85 : 1)
-            .animation(.spring(response: 0.25, dampingFraction: 0.7), value: configuration.isPressed)
+        configuration.label.opacity(configuration.isPressed ? 0.7 : 1)
     }
 }
 
-// MARK: - السلسلة
+// MARK: - الرأس: التاريخ، السلسلة، الصلاة الحالية
 
-private struct StreakHeader: View {
+private struct TodayHeader: View {
     @Environment(AppModel.self) private var model
     let now: Date
 
     var body: some View {
-        let streak = model.streakRun.current
-        VStack(alignment: .leading, spacing: 0) {
-            Text(streak > 0 ? "لم تفوّت أي صلاة" : "ابدأ سلسلتك بالصلاة القادمة")
-                .font(.app(.body))
-                .foregroundStyle(.white.opacity(0.7))
-            HStack(alignment: .center, spacing: 6) {
-                Text(Format.number(streak))
-                    .font(.app(size: 58, .bold))
-                    .foregroundStyle(Theme.brand)
-                    .monospacedDigit()
-                    .contentTransition(.numericText(value: Double(streak)))
-                Image(systemName: "flame.fill")
-                    .font(.system(size: 40))
-                    .foregroundStyle(LinearGradient(colors: [Theme.gold, Theme.flame], startPoint: .bottom, endPoint: .top))
-                    .symbolEffect(.bounce, value: streak)
-            }
-            Text("صلاة في وقتها على التوالي")
-                .font(.app(.subheadline, .medium))
-                .foregroundStyle(.white.opacity(0.85))
+        let settings = model.settings
+        let current = PrayerTimesService.current(at: now, settings: settings)
+        let next = PrayerTimesService.next(after: now, settings: settings)
 
-            if let next = PrayerTimesService.next(after: now, settings: model.settings) {
-                HStack(spacing: 6) {
-                    Text("\(next.salah.name(on: next.time)) بعد")
-                        .foregroundStyle(.white.opacity(0.7))
-                    Text(timerInterval: now...max(now, next.time), countsDown: true)
-                        .monospacedDigit()
-                        .foregroundStyle(.white)
+        VStack(alignment: .leading, spacing: 2) {
+            HStack {
+                Text(Format.gregorian(now))
+                Spacer()
+                Text("سلسلة \(Format.number(model.streakRun.current))").monospacedDigit()
+                    .accessibilityLabel(Text("السلسلة: \(model.streakRun.current) صلاة في وقتها"))
+            }
+            .font(.app(.footnote))
+            .foregroundStyle(Theme.paperMute)
+            Text(Format.hijri(now, adjust: settings.hijriAdjust))
+                .font(.app(.footnote))
+                .foregroundStyle(Theme.paperMute)
+
+            if let shown = current ?? next?.salah {
+                Text(current != nil ? "الصلاة الحالية" : "الصلاة القادمة")
+                    .font(.app(.footnote))
+                    .foregroundStyle(Theme.paperMute)
+                    .padding(.top, 18)
+                Text(shown.name(on: now))
+                    .font(.app(size: 40, .bold))
+                if let next {
+                    HStack(spacing: 6) {
+                        if let current, let t = model.times(on: now)?.time(current) {
+                            Text(Format.time(t)).monospacedDigit()
+                            Text("·")
+                        }
+                        Text("باقي")
+                        Text(timerInterval: now...max(now, next.time), countsDown: true).monospacedDigit()
+                        Text("حتى \(next.salah.name(on: next.time))")
+                    }
+                    .font(.app(.subheadline))
+                    .foregroundStyle(Theme.paper.opacity(0.85))
                 }
-                .font(.app(.subheadline, .medium))
-                .padding(.top, 10)
             }
         }
+        .padding(.vertical, 18)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.top, 4)
-        .animation(.spring(response: 0.45, dampingFraction: 0.8), value: streak)
-        .accessibilityElement(children: .combine)
     }
 }
 
 // MARK: - صلوات اليوم
 
-/// صلوات يوم واحد مع التنقل بين الأيام (لتسجيل صلوات فائتة/قضاء)
-struct DayPrayersCard: View {
+/// صلوات يوم واحد مع التنقل بين الأيام (لتسجيل صلاة فاتت تسجيلها)
+private struct DayPrayers: View {
     @Environment(AppModel.self) private var model
     @Binding var dayOffset: Int
     let now: Date
-    @State private var target: MarkTarget?
-    @State private var expanded: Salah?
+    @Binding var target: MarkTarget?
 
     private var date: Date { DayKey.calendar.date(byAdding: .day, value: dayOffset, to: now) ?? now }
 
@@ -168,64 +153,74 @@ struct DayPrayersCard: View {
         let nextDay = model.times(on: DayKey.calendar.date(byAdding: .day, value: 1, to: date) ?? date)
         let current = dayOffset == 0 ? PrayerTimesService.current(at: now, settings: model.settings) : nil
 
-        VStack(alignment: .leading, spacing: 12) {
-            HStack(alignment: .center) {
-                VStack(alignment: .leading, spacing: 0) {
-                    Text(Format.gregorian(date)).font(.app(.title3, .semibold)).foregroundStyle(.white)
-                    Text(Format.hijri(date, adjust: model.settings.hijriAdjust))
-                        .font(.app(.subheadline)).foregroundStyle(.white.opacity(0.7))
-                }
-                .contentTransition(.opacity)
-                Spacer()
-                Button { go(-1) } label: { Image(systemName: "chevron.backward") }
+        VStack(spacing: 0) {
+            HStack {
+                Button { dayOffset -= 1 } label: { Image(systemName: "chevron.backward").frame(width: 44, height: 44) }
                     .disabled(dayOffset <= -30)
                     .accessibilityLabel(Text("اليوم السابق"))
-                    .padding(.horizontal, 12)
-                Button { go(1) } label: { Image(systemName: "chevron.forward") }
+                Spacer()
+                Text(dayOffset == 0 ? String(localized: "اليوم") : Format.gregorian(date))
+                    .font(.app(.subheadline, .semibold))
+                Spacer()
+                Button { dayOffset += 1 } label: { Image(systemName: "chevron.forward").frame(width: 44, height: 44) }
                     .disabled(dayOffset >= 0)
                     .accessibilityLabel(Text("اليوم التالي"))
             }
-            .font(.system(size: 17, weight: .semibold))
-            .tint(.white)
-            .padding(.horizontal, 4)
-            .padding(.bottom, 2)
+            .buttonStyle(.plain)
+            .foregroundStyle(Theme.paper)
+            .overlay(alignment: .top) { Rectangle().fill(Theme.hairline).frame(height: 1) }
+            .overlay(alignment: .bottom) { Rectangle().fill(Theme.hairline).frame(height: 1) }
 
             if let day {
-                VStack(spacing: 10) {
-                    ForEach(Salah.allCases) { s in
-                        PrayerRow(salah: s, date: date, day: day, nextDay: nextDay, key: key, now: now,
-                                  isCurrent: current == s, showIqama: dayOffset == 0,
-                                  expanded: $expanded, target: $target)
-                    }
-                }
-                .id(key)
-                .transition(.opacity)
-
-                if dayOffset != 0 {
-                    Button("العودة إلى اليوم") { go(-dayOffset) }
-                        .font(.app(.footnote, .medium))
-                        .tint(Theme.brand)
-                        .frame(maxWidth: .infinity)
+                ForEach(Salah.allCases) { s in
+                    PrayerLine(salah: s, date: date, day: day, nextDay: nextDay, key: key, now: now,
+                               isCurrent: current == s, showIqama: dayOffset == 0, target: $target)
                 }
             } else {
                 Label("حدّد موقعك لعرض أوقات الصلاة", systemImage: "location.slash")
-                    .foregroundStyle(.white)
+                    .padding(.vertical, 20)
             }
-        }
-        .padding(16)
-        .background(Theme.cardAlt, in: RoundedRectangle(cornerRadius: 28, style: .continuous))
-        .sheet(item: $target) { t in CheckInSheet(target: t) }
-    }
-
-    private func go(_ n: Int) {
-        withAnimation(.easeInOut(duration: 0.25)) {
-            expanded = nil
-            dayOffset += n
         }
     }
 }
 
-private struct PrayerRow: View {
+/// حالة دائرة الصلاة
+enum PrayerMark: Equatable {
+    /// صُلّيت في وقتها: ممتلئة غامقة
+    case onTime
+    /// قضاء: نفس اللون فاتحاً
+    case qada
+    /// فاتتني: منقّطة فارغة بداخلها شرطة
+    case missed
+    /// دخل وقتها ولم تُسجَّل: حلقة كاملة
+    case open
+    /// خرج وقتها ولم تُسجَّل
+    case overdue
+    /// لم يدخل وقتها
+    case future
+}
+
+struct PrayerCircle: View {
+    let mark: PrayerMark
+
+    var body: some View {
+        ZStack {
+            switch mark {
+            case .onTime: Circle().fill(Theme.mosqueGreen)
+            case .qada: Circle().fill(Theme.mosqueGreenLight)
+            case .missed:
+                Circle().stroke(Theme.paperMute, style: StrokeStyle(lineWidth: 1.5, dash: [3, 3]))
+                Rectangle().fill(Theme.paperMute).frame(width: 10, height: 1.5)
+            case .open: Circle().stroke(Theme.paper, lineWidth: 1.5)
+            case .overdue: Circle().stroke(Theme.alarm, lineWidth: 1.5)
+            case .future: Circle().stroke(Theme.outline, lineWidth: 1.5)
+            }
+        }
+        .frame(width: 22, height: 22)
+    }
+}
+
+private struct PrayerLine: View {
     @Environment(AppModel.self) private var model
     let salah: Salah
     let date: Date
@@ -235,120 +230,80 @@ private struct PrayerRow: View {
     let now: Date
     let isCurrent: Bool
     let showIqama: Bool
-    @Binding var expanded: Salah?
     @Binding var target: MarkTarget?
-
-    private var isOpen: Bool { expanded == salah }
 
     var body: some View {
         let t = day.time(salah)
         let done = model.prayed(salah, day: key)
-        let missedLogged = model.isMissed(salah, day: key)
+        let missed = model.isMissed(salah, day: key)
         let started = t <= now
-        let overdue = done == nil && !missedLogged
-            && now >= PrayerTimesService.endTime(salah, day: day, settings: model.settings, nextDay: nextDay)
+        let ended = now >= PrayerTimesService.endTime(salah, day: day, settings: model.settings, nextDay: nextDay)
+        let mark = computeMark(done: done, missed: missed, started: started, ended: ended)
 
-        VStack(spacing: 0) {
-            HStack(spacing: 14) {
-                checkButton(done: done, missed: missedLogged, overdue: overdue, started: started)
-
-                VStack(alignment: .leading, spacing: 0) {
-                    Text(salah.name(on: date)).font(.app(.title3, .medium)).foregroundStyle(.white)
-                    if let done {
-                        Text(done.shortName).font(.app(.caption)).foregroundStyle(.white.opacity(0.65))
-                    } else if missedLogged {
-                        Text("فاتتني").font(.app(.caption)).foregroundStyle(Theme.danger)
-                    } else if overdue {
-                        Text("خرج وقتها").font(.app(.caption)).foregroundStyle(Theme.danger)
-                    }
+        HStack(spacing: 12) {
+            VStack(alignment: .leading, spacing: 0) {
+                Text(salah.name(on: date))
+                    .font(.app(.body, .semibold))
+                    .foregroundStyle(mark == .future ? Theme.paperMute : Theme.paper)
+                if let sub = subtitle(done: done, mark: mark) {
+                    Text(sub).font(.app(.caption)).foregroundStyle(mark == .overdue ? Theme.alarm : Theme.paperMute)
                 }
-
-                Spacer(minLength: 4)
-
-                VStack(alignment: .trailing, spacing: 0) {
-                    Text(Format.time(t)).font(.app(.title3, .semibold)).monospacedDigit().foregroundStyle(.white)
-                    if salah == .fajr {
-                        Label { Text("الشروق \(Format.time(day.sunrise))") } icon: {
-                            Image(systemName: "sunrise.fill").foregroundStyle(Theme.gold)
-                        }
-                        .font(.app(.caption))
-                        .foregroundStyle(.white.opacity(0.8))
-                    } else if let iq = iqama(t) {
-                        Text("الإقامة \(Format.time(iq))").font(.app(.caption)).foregroundStyle(.white.opacity(0.7))
-                    }
+            }
+            Spacer(minLength: 4)
+            VStack(alignment: .trailing, spacing: 0) {
+                Text(Format.time(t))
+                    .font(.app(size: 18, .medium))
+                    .monospacedDigit()
+                    .foregroundStyle(mark == .future ? Theme.paperMute : Theme.paper)
+                if salah == .fajr {
+                    Text("الشروق \(Format.time(day.sunrise))").font(.app(.caption)).foregroundStyle(Theme.paperMute)
+                } else if showIqama, let iq = PrayerTimesService.iqama(salah, adhan: t, mosque: model.mosque) {
+                    Text("الإقامة \(Format.time(iq))").font(.app(.caption)).foregroundStyle(Theme.paperMute)
                 }
-
-                trailing(started: started)
             }
-            .padding(.leading, 14)
-            .padding(.trailing, 8)
-            .padding(.vertical, 8)
-            .frame(minHeight: 64)
-            .contentShape(Rectangle())
-            .onTapGesture { if started { toggle() } }
-
-            if isOpen {
-                details(done: done, missed: missedLogged)
-                    .transition(.opacity.combined(with: .move(edge: .top)))
+            alertButton
+            Button {
+                if mark == .open || mark == .overdue { target = model.markTarget(salah, day: key, now: now) }
+            } label: {
+                PrayerCircle(mark: mark).frame(width: 44, height: 44).contentShape(Rectangle())
             }
+            .buttonStyle(.plain)
+            .disabled(!(mark == .open || mark == .overdue))
+            .accessibilityLabel(Text(accessibility(mark)))
         }
-        .background {
-            RoundedRectangle(cornerRadius: 20, style: .continuous)
-                .fill(isCurrent ? AnyShapeStyle(Theme.activeRow) : AnyShapeStyle(Theme.row))
+        .frame(minHeight: 60)
+        .padding(.leading, 10)
+        .overlay(alignment: .leading) {
+            if isCurrent { Rectangle().fill(Theme.mosqueGreen).frame(width: 2) }
         }
-        .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .overlay(alignment: .bottom) { Rectangle().fill(Theme.hairline).frame(height: 1) }
         .sensoryFeedback(.success, trigger: done)
     }
 
-    private func iqama(_ adhan: Date) -> Date? {
-        showIqama ? PrayerTimesService.iqama(salah, adhan: adhan, mosque: model.mosque) : nil
+    private func computeMark(done: PrayedWhere?, missed: Bool, started: Bool, ended: Bool) -> PrayerMark {
+        if let done { return done == .late ? .qada : .onTime }
+        if missed { return .missed }
+        if !started { return .future }
+        return ended ? .overdue : .open
     }
 
-    private func toggle() {
-        withAnimation(.spring(response: 0.36, dampingFraction: 0.86)) {
-            expanded = isOpen ? nil : salah
+    private func subtitle(done: PrayedWhere?, mark: PrayerMark) -> String? {
+        switch mark {
+        case .onTime, .qada: return done?.shortName
+        case .missed: return String(localized: "فاتتني")
+        case .overdue: return String(localized: "خرج وقتها")
+        case .open, .future: return nil
         }
     }
 
-    // دائرة التسجيل
-    private func checkButton(done: PrayedWhere?, missed: Bool, overdue: Bool, started: Bool) -> some View {
-        Button {
-            if done != nil || missed { toggle() } else { target = model.markTarget(salah, day: key, now: now) }
-        } label: {
-            ZStack {
-                if let done {
-                    Circle().fill(done == .late ? Theme.late : Theme.brand)
-                    Image(systemName: "checkmark").font(.system(size: 13, weight: .heavy)).foregroundStyle(Theme.background)
-                } else if missed {
-                    Circle().fill(Theme.danger)
-                    Image(systemName: "xmark").font(.system(size: 12, weight: .heavy)).foregroundStyle(.white)
-                } else {
-                    Circle().stroke(overdue ? Theme.danger : Color.white.opacity(0.8), lineWidth: 2)
-                }
-            }
-            .frame(width: 26, height: 26)
-            .animation(.spring(response: 0.3, dampingFraction: 0.6), value: done)
-            .animation(.spring(response: 0.3, dampingFraction: 0.6), value: missed)
-        }
-        .buttonStyle(PressableStyle())
-        .disabled(!started && done == nil)
-        .opacity(!started && done == nil ? 0.4 : 1)
-        .accessibilityLabel(done == nil && !missed ? Text("سجّل صلاة \(salah.name)") : Text("تفاصيل صلاة \(salah.name)"))
-    }
-
-    @ViewBuilder
-    private func trailing(started: Bool) -> some View {
-        if started {
-            Image(systemName: "chevron.down")
-                .font(.system(size: 15, weight: .bold))
-                .foregroundStyle(isCurrent ? .white : Theme.brand)
-                .rotationEffect(.degrees(isOpen ? 180 : 0))
-                .frame(width: 44, height: 44)
-                .accessibilityLabel(Text(isOpen ? "إخفاء التفاصيل" : "عرض التفاصيل"))
-                .accessibilityAddTraits(.isButton)
-                .accessibilityAction { toggle() }
-        } else {
-            alertButton
+    private func accessibility(_ mark: PrayerMark) -> String {
+        let name = salah.name(on: date)
+        switch mark {
+        case .open, .overdue: return String(localized: "سجّل صلاة \(name)")
+        case .onTime: return String(localized: "\(name): في وقتها")
+        case .qada: return String(localized: "\(name): قضاء")
+        case .missed: return String(localized: "\(name): فاتتني")
+        case .future: return String(localized: "\(name): لم يدخل وقتها")
         }
     }
 
@@ -356,15 +311,13 @@ private struct PrayerRow: View {
     private var alertButton: some View {
         let notifying = model.settings.notificationsEnabled && model.settings.adhanNotify.contains(salah)
         return Button(action: toggleAlert) {
-            Image(systemName: notifying ? "speaker.wave.2.fill" : "speaker.slash.fill")
-                .font(.system(size: 16, weight: .semibold))
-                .foregroundStyle(notifying ? (isCurrent ? .white : Theme.brand) : .white.opacity(0.4))
-                .contentTransition(.symbolEffect(.replace))
-                .frame(width: 48, height: 48)
-                .background(isCurrent ? Theme.background.opacity(0.4) : Theme.rowButton,
-                            in: RoundedRectangle(cornerRadius: 15, style: .continuous))
+            Image(systemName: notifying ? "speaker.wave.2" : "speaker.slash")
+                .font(.system(size: 15))
+                .foregroundStyle(notifying ? Theme.paper : Theme.paperMute)
+                .frame(width: 40, height: 44)
+                .contentShape(Rectangle())
         }
-        .buttonStyle(PressableStyle())
+        .buttonStyle(.plain)
         .accessibilityLabel(Text(notifying ? "إيقاف تنبيه \(salah.name)" : "تشغيل تنبيه \(salah.name)"))
     }
 
@@ -380,35 +333,6 @@ private struct PrayerRow: View {
             }
         }
     }
-
-    // MARK: التفاصيل
-
-    private func details(done: PrayedWhere?, missed: Bool) -> some View {
-        let notifying = model.settings.notificationsEnabled && model.settings.adhanNotify.contains(salah)
-        return VStack(alignment: .leading, spacing: 10) {
-            Rectangle().fill(.white.opacity(0.08)).frame(height: 1)
-            // التسجيل نهائي: يُعرض ولا يُعدَّل
-            if let done {
-                Text("سُجّلت: \(done.shortName)").font(.app(.subheadline)).foregroundStyle(.white.opacity(0.85))
-            } else if missed {
-                Text("سُجّلت: فاتتني").font(.app(.subheadline)).foregroundStyle(.white.opacity(0.85))
-            } else {
-                Button("سجّل الصلاة") { target = model.markTarget(salah, day: key, now: now) }
-                    .font(.app(.subheadline, .semibold))
-                    .foregroundStyle(Theme.brand)
-            }
-            HStack {
-                Text("تنبيه الأذان").font(.app(.subheadline)).foregroundStyle(.white.opacity(0.85))
-                Spacer()
-                Toggle("تنبيه الأذان", isOn: Binding(get: { notifying }, set: { _ in toggleAlert() }))
-                    .labelsHidden()
-                    .tint(Theme.brand)
-            }
-        }
-        .padding(.horizontal, 14)
-        .padding(.bottom, 14)
-    }
-
 }
 
 extension PrayedWhere {

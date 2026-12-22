@@ -18,8 +18,8 @@ struct OnboardingView: View {
                 Spacer()
                 HStack(spacing: 8) {
                     ForEach(0..<5) { i in
-                        Capsule().fill(i == step ? Theme.gold : .white.opacity(0.3))
-                            .frame(width: i == step ? 22 : 8, height: 8)
+                        Rectangle().fill(i == step ? Theme.paper : Theme.hairline)
+                            .frame(width: i == step ? 22 : 8, height: 3)
                     }
                 }
                 .accessibilityElement()
@@ -27,7 +27,7 @@ struct OnboardingView: View {
             }
             .padding(24)
             .foregroundStyle(.white)
-            .animation(.easeInOut, value: step)
+            .animation(.easeOut(duration: 0.2), value: step)
         }
         .familyActivityPicker(isPresented: $showPicker, selection: $pickerSelection)
         .onChange(of: pickerSelection) { _, new in model.setSelection(new) }
@@ -128,7 +128,7 @@ struct OnboardingView: View {
             Text(title).font(.app(.headline))
                 .frame(maxWidth: .infinity).padding(.vertical, 14)
                 .background(Theme.brand).foregroundStyle(.white)
-                .clipShape(Capsule())
+                .clipShape(RoundedRectangle(cornerRadius: Theme.corner))
         }
     }
 

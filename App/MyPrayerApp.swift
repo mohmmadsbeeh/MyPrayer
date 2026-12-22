@@ -210,59 +210,47 @@ struct MainTabs: View {
     }
 
     var body: some View {
-        // كل التبويبات تبقى حيّة، والتنقل بينها بتلاشٍ ناعم
-        ZStack {
-            TodayView().tabPage(tab == .today)
-            StatsView().tabPage(tab == .progress)
-            LockView().tabPage(tab == .lock)
-            SettingsHome().tabPage(tab == .settings)
+        // تبويب واحد يُبنى في كل مرة، والتنقل فوري بلا حركة
+        Group {
+            switch tab {
+            case .today: TodayView()
+            case .progress: StatsView()
+            case .lock: LockView()
+            case .settings: SettingsHome()
+            }
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(Theme.background)
         .overlay(alignment: .bottom) { UndoBar().padding(.bottom, 8) }
-        .safeAreaInset(edge: .bottom, spacing: 0) { FloatingTabBar(selection: $tab) }
+        .safeAreaInset(edge: .bottom, spacing: 0) { FlatTabBar(selection: $tab) }
         .ignoresSafeArea(.keyboard)
     }
 }
 
-/// شريط التبويبات العائم
-struct FloatingTabBar: View {
+/// شريط تبويبات مسطّح بخط رفيع (الشكل A)
+struct FlatTabBar: View {
     @Binding var selection: AppTab
-    @Namespace private var pill
 
     var body: some View {
-        HStack(spacing: 4) {
+        HStack(spacing: 0) {
             ForEach(AppTab.allCases, id: \.self) { t in
                 let on = t == selection
-                Button {
-                    withAnimation(.spring(response: 0.32, dampingFraction: 0.82)) { selection = t }
-                } label: {
+                Button { selection = t } label: {
                     VStack(spacing: 3) {
-                        Image(systemName: t.icon).font(.system(size: 19, weight: .semibold))
-                        Text(t.title).font(.app(.caption, on ? .semibold : .medium))
+                        Image(systemName: t.icon).font(.system(size: 18, weight: on ? .semibold : .regular))
+                        Text(t.title).font(.app(.caption, on ? .semibold : .regular))
                     }
-                    .foregroundStyle(on ? Theme.brand : .white.opacity(0.85))
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 9)
-                    .background {
-                        if on {
-                            Capsule().fill(Theme.tabSelected)
-                                .matchedGeometryEffect(id: "pill", in: pill)
-                        }
-                    }
-                    .contentShape(Capsule())
+                    .foregroundStyle(on ? Theme.paper : Theme.paperMute)
+                    .frame(maxWidth: .infinity, minHeight: 50)
+                    .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .accessibilityAddTraits(on ? .isSelected : [])
             }
         }
-        .padding(5)
-        .background {
-            Capsule().fill(Theme.card.opacity(0.94))
-                .background(.ultraThinMaterial, in: Capsule())
-                .overlay(Capsule().stroke(.white.opacity(0.09), lineWidth: 1))
-                .shadow(color: .black.opacity(0.35), radius: 16, y: 6)
-        }
-        .padding(.horizontal, 18)
-        .padding(.bottom, 4)
+        .padding(.top, 6)
+        .background(Theme.background)
+        .overlay(alignment: .top) { Rectangle().fill(Theme.hairline).frame(height: 1) }
         .sensoryFeedback(.selection, trigger: selection)
     }
 }
@@ -302,7 +290,7 @@ struct SettingsHome: View {
                 .font(.system(size: 15, weight: .semibold))
                 .foregroundStyle(Theme.brand)
                 .frame(width: 34, height: 34)
-                .background(Theme.rowButton, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: Theme.corner).stroke(Theme.hairline, lineWidth: 1))
             VStack(alignment: .leading, spacing: 1) {
                 Text(title).font(.app(.body, .medium))
                 if let detail, !detail.isEmpty {
@@ -320,15 +308,17 @@ struct MilestoneView: View {
 
     var body: some View {
         VStack(spacing: 18) {
-            Image(systemName: "flame.fill")
-                .font(.system(size: 64))
-                .foregroundStyle(Theme.gold)
-                .accessibilityHidden(true)
-            Text(milestone.title).font(.app(.title, .bold))
-            Text(milestone.message).multilineTextAlignment(.center).foregroundStyle(.secondary)
-            Button("الحمد لله") { dismiss() }
-                .buttonStyle(.borderedProminent)
+            Text(Format.number(milestone.rawValue))
+                .font(.app(size: 64, .bold))
+                .foregroundStyle(Theme.mosqueGreenLight)
+                .monospacedDigit()
+            Text(milestone.title).font(.app(.title2, .bold))
+            Text(milestone.message).multilineTextAlignment(.center).foregroundStyle(Theme.paperMute)
+            Button { dismiss() } label: { Text("الحمد لله").frame(maxWidth: .infinity) }
+                .buttonStyle(FlatButtonStyle(kind: .primary))
         }
         .padding(28)
+        .foregroundStyle(Theme.paper)
+        .presentationBackground(Theme.background)
     }
 }
