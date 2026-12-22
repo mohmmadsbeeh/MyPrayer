@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PROTOTYPE — نافذة Check-in (تذكرة #6)</title>
+<meta name="claude:search" content="An interactive phone mock-up of a prayer app's check-in screens. Switch between three layouts of a full-screen prayer-time screen with a tap-to-count dhikr counter, and open a bottom sheet to log a prayer as on time, made up later, or missed. Dark, Arabic, right-to-left.">
+<!--
+  PROTOTYPE — throwaway. Wayfinder ticket #6 (MyPrayer).
+  Question: what should the in-app check-in look like?
+    (1) the full-screen "prayer time" screen shown while a Lock is active, with the post-prayer dhikr counter,
+    (2) the bottom sheet used from the Today screen when there is no Lock.
+  Three structurally different variants of (1), switchable with ?variant=A|B|C, the bottom bar, or ← →.
+  (2) is the same in all variants. Colours are the current app's; the visual style is decided in ticket #7, not here.
+  State lives in memory only.
+-->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Amiri:wght@700&display=swap" rel="stylesheet">
+<style>
+  :root{--bg:#121316;--card:#1E2024;--card2:#1B1D21;--brand:#289693;--brandD:#136866;--row:#183733;--rowB:#1E4541;
+        --gold:#FDBF2D;--danger:#F14438;--late:#A77BF3;--txt:#fff;--dim:rgba(255,255,255,.6);--r:10px}
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  body{margin:0;background:#0b0c0e;color:var(--txt);font-family:"IBM Plex Sans Arabic",system-ui,sans-serif;
+       display:flex;gap:24px;align-items:flex-start;justify-content:center;padding:24px 16px 96px;flex-wrap:wrap}
+  button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
+  .phone{width:390px;height:844px;background:var(--bg);border-radius:44px;position:relative;overflow:hidden;
+         box-shadow:0 0 0 10px #222,0 30px 60px rgba(0,0,0,.6);flex:none}
+  .status{height:44px;display:flex;justify-content:space-between;align-items:center;padding:0 28px;font-size:14px;font-weight:600;direction:ltr}
+  .screen{position:absolute;inset:44px 0 0 0;overflow-y:auto;padding:0 16px 120px}
+  /* Today mock */
+  .top{display:flex;align-items:center;gap:10px;padding:6px 2px 14px}
+  .logo{width:28px;height:28px;border-radius:7px;background:var(--brand)}
+  .top h1{font-size:21px;margin:0;flex:1}
+  .pill{background:var(--card);padding:7px 12px;border-radius:999px;font-size:13px}
+  .streak{padding:4px 2px 16px}.streak b{font-size:52px;color:var(--brand);line-height:1}.streak small{display:block;color:var(--dim)}
+  .lockbar{background:#362E15;border:1px solid #735704;border-radius:var(--r);padding:14px;margin-bottom:14px}
+  .lockbar p{margin:0 0 10px;font-weight:600}
+  .lockbar button{width:100%;background:#5B3B28;padding:12px;border-radius:8px;font-weight:600}
+  .day{background:var(--card2);border-radius:14px;padding:14px}
+  .day h2{font-size:17px;margin:0}.day .h{color:var(--dim);font-size:13px;margin-bottom:12px}
+  .prow{display:flex;align-items:center;gap:12px;background:var(--row);border-radius:var(--r);padding:12px;margin-top:8px;min-height:60px}
+  .prow.cur{background:linear-gradient(90deg,#16716C,#23948D)}
+  .prow .n{flex:1;font-size:17px;font-weight:500}.prow .n small{display:block;font-size:12px;color:var(--dim);font-weight:400}
+  .prow .t{font-weight:600;font-variant-numeric:tabular-nums}
+  .chk{width:26px;height:26px;border-radius:50%;border:2px solid rgba(255,255,255,.8);display:grid;place-items:center;font-size:14px;font-weight:800;flex:none}
+  .chk.on{background:var(--brand);border-color:var(--brand);color:var(--bg)}
+  .chk.late{background:var(--late);border-color:var(--late);color:var(--bg)}
+  .chk.miss{background:var(--danger);border-color:var(--danger)}
+  .chk.dis{opacity:.35}.chk.over{border-color:var(--danger)}
+  /* overlays */
+  .scrim{position:absolute;inset:0;background:rgba(0,0,0,.55);opacity:0;pointer-events:none;transition:opacity .16s}
+  .scrim.show{opacity:1;pointer-events:auto}
+  .sheet{position:absolute;left:10px;right:10px;bottom:10px;background:#23252A;border-radius:22px;padding:10px 18px 18px;
+         transform:translateY(110%);transition:transform .2s cubic-bezier(.2,.8,.2,1)}
+  .sheet.show{transform:none}
+  .grab{width:38px;height:5px;border-radius:3px;background:rgba(255,255,255,.3);margin:0 auto 14px}
+  .sheet h3{margin:0 0 6px;font-size:21px}.sheet p{margin:0 0 18px;color:rgba(255,255,255,.8);line-height:1.6}
+  .btn{display:block;width:100%;padding:15px;border-radius:12px;font-size:17px;font-weight:600;margin-top:10px;transition:transform .08s}
+  .btn:active{transform:scale(.98)}
+  .btn.p{background:var(--brand)}.btn.s{background:#DCE8E7;color:#1d7c79}.btn.g{background:#1A3634;color:#5cc3bf}.btn.t{color:#5cc3bf;font-weight:500}
+  .chip{display:inline-flex;gap:6px;align-items:center;padding:8px 12px;border-radius:999px;background:rgba(255,255,255,.07);font-size:14px;margin-bottom:6px}
+  .chip.on{background:var(--brandD)}
+  .full{position:absolute;inset:0;background:radial-gradient(120% 70% at 50% 0%,#1b2b2b 0%,var(--bg) 55%,#070808 100%);
+        transform:translateY(100%);transition:transform .22s cubic-bezier(.2,.8,.2,1);display:flex;flex-direction:column;padding:56px 20px 26px}
+  .full.show{transform:none}
+  .toast{position:absolute;left:50%;top:60px;transform:translate(-50%,-30px);opacity:0;background:#2b2e33;padding:10px 16px;border-radius:999px;
+         font-size:14px;transition:.2s;white-space:nowrap;z-index:9}
+  .toast.show{opacity:1;transform:translate(-50%,0)}
+  .ar{font-family:"Amiri",serif;font-weight:700}
+  .gold{color:var(--gold)}
+  .hold{position:relative;overflow:hidden;width:100%;padding:12px;color:var(--dim);border-radius:10px}
+  .hold i{position:absolute;inset:0;width:0;background:rgba(241,68,56,.25);transition:width 0s}
+  .hold.ing i{width:100%;transition:width 2s linear}
+  .hold span{position:relative}
+  .tap-pulse{animation:pulse .18s ease-out}
+  @keyframes pulse{0%{transform:scale(1)}40%{transform:scale(1.08)}100%{transform:scale(1)}}
+  /* side panel + switcher */
+  .side{width:330px;font-size:14px;line-height:1.6}
+  .side h4{margin:0 0 6px;font-size:15px}
+  .box{background:#16181b;border:1px solid #2a2d31;border-radius:12px;padding:14px;margin-bottom:14px}
+  .seg{display:flex;gap:6px;flex-wrap:wrap}.seg button{padding:7px 10px;border-radius:8px;background:#23262a}.seg button.on{background:var(--brand)}
+  pre{margin:0;white-space:pre-wrap;font-size:12px;color:#9fd;direction:ltr;text-align:left}
+  .switcher{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:6px;background:#f5f5f5;color:#111;
+            border-radius:999px;padding:6px;box-shadow:0 8px 24px rgba(0,0,0,.5);z-index:99;direction:ltr;font-family:system-ui}
+  .switcher button{width:36px;height:36px;border-radius:50%;background:#111;color:#fff;font-size:18px}
+  .switcher span{padding:0 12px;font-weight:600;font-size:14px;min-width:230px;text-align:center}
+</style>
+</head>
+<body>
+
+<div class="phone" id="phone">
+  <div class="status"><span>3:41</span><span>5G ▮▮▮</span></div>
+  <div class="screen" id="today"></div>
+  <div class="scrim" id="scrim"></div>
+  <div class="sheet" id="sheet"></div>
+  <div class="full" id="full"></div>
+  <div class="toast" id="toast"></div>
+</div>
+
+<div class="side">
+  <div class="box">
+    <h4>جرّب</h4>
+    <div style="margin-bottom:8px">الحالة:</div>
+    <div class="seg" id="modeSeg">
+      <button data-m="lock">القفل نشط (العصر)</button>
+      <button data-m="free">بلا قفل</button>
+    </div>
+    <div style="margin:10px 0 6px">محاكاة:</div>
+    <div class="seg">
+      <button id="fromShield">«صلّيت» على الـ Shield ← يفتح صلاتي</button>
+      <button id="reset">إعادة الضبط</button>
+    </div>
+    <p style="color:var(--dim);margin:10px 0 0">بلا قفل: اضغط دائرة أي صلاة في شاشة اليوم لترى الورقة السفلية. الفجر فات وقته ولم يُسجَّل؛ العصر وقته الآن.</p>
+  </div>
+  <div class="box"><h4>ما يختلف بين النماذج</h4><div id="vdesc"></div></div>
+  <div class="box"><h4>الحالة (state)</h4><pre id="state"></pre></div>
+</div>
+
+<div class="switcher" id="sw">
+  <button id="prev" aria-label="previous">‹</button>
+  <span id="swLabel"></span>
+  <button id="next" aria-label="next">›</button>
+</div>
+
+<script>
+const DHIKR=[
+  {ar:"أَسْتَغْفِرُ اللّٰهَ",lat:"Astaghfirullah",name:"أستغفر الله",n:3},
+  {ar:"سُبْحَانَ اللّٰهِ",lat:"SubhanAllah",name:"سبحان الله",n:33},
+  {ar:"الْحَمْدُ لِلّٰهِ",lat:"Alhamdulillah",name:"الحمد لله",n:33},
+  {ar:"اللّٰهُ أَكْبَرُ",lat:"Allahu Akbar",name:"الله أكبر",n:33},
+];
+const PRAYERS=[["fajr","الفجر","6:10 ص"],["dhuhr","الظهر","12:16 م"],["asr","العصر","2:07 م"],["maghrib","المغرب","4:31 م"],["isha","العشاء","6:09 م"]];
+const VARIANTS={
+  A:{name:"عدّاد في الوسط",desc:"شاشة واحدة مثل FivePrayer: الذكر كبير في الوسط واضغط في أي مكان للعدّ. «صلّيت» يسجّل ويفتح التطبيقات في أي لحظة، والأذكار اختيارية. «تخطٍّ طارئ» رابط نصي في الأسفل يحتاج ضغطاً مطوّلاً."},
+  B:{name:"حلقة تقدّم",desc:"العدّ داخل حلقة دائرية تمتلئ، والمراحل الأربع شريط مقسّم في الأعلى. الإجراءات الثانوية («ذكّرني لاحقاً» و«تخطٍّ طارئ») مخفية خلف «خيارات أخرى» لتقليل الإغراء."},
+  C:{name:"خطوتان: صلِّ ثم اذكر",desc:"الشاشة الأولى للصلاة فقط: الاسم، الوقت المتبقي حتى خروج الوقت، «صلّيت»، «ذكّرني لاحقاً»، «تخطٍّ طارئ». بعد «صلّيت» تُفتح التطبيقات وتظهر شاشة الأذكار كقائمة من 4 مراحل بتقدّم لكل منها، مع «تم»."},
+};
+let variant=new URLSearchParams(location.search).get("variant")||"A";
+if(!VARIANTS[variant])variant="A";
+const S={mode:"lock",log:{dhuhr:"onTime"},activeLock:"asr",dhikr:{stage:0,count:0,done:false},emergencyLeft:3,snoozedUntil:null,lastAction:"—",sheetFor:null,mosque:false};
+const $=id=>document.getElementById(id);
+
+function toast(t){const e=$("toast");e.textContent=t;e.classList.add("show");clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove("show"),1800)}
+function act(a){S.lastAction=a;renderState()}
+function renderState(){
+  $("state").textContent=JSON.stringify({variant,mode:S.mode,activeLock:S.activeLock,log:S.log,dhikr:S.dhikr,
+    emergencyLeft:S.emergencyLeft,snoozedUntil:S.snoozedUntil,lastAction:S.lastAction},null,2);
+  document.querySelectorAll("#modeSeg button").forEach(b=>b.classList.toggle("on",b.dataset.m===S.mode));
+  $("swLabel").textContent=`${variant} (${VARIANTS[variant].name})`;
+  $("vdesc").textContent=VARIANTS[variant].desc;
+}
+
+/* ---------- Today mock + bottom sheet (same in all variants) ---------- */
+function renderToday(){
+  const lock=S.activeLock?`<div class="lockbar"><p>🔒 التطبيقات مقفلة لصلاة العصر</p><button onclick="openFull()">صلّيت ✓</button></div>`:"";
+  const rows=PRAYERS.map(([k,n,t],i)=>{
+    const v=S.log[k];let c="chk",m="",sub="";
+    if(v==="onTime"){c+=" on";m="✓";sub=S.mosqueOf?.[k]?"في المسجد":"في الوقت"}
+    else if(v==="qada"){c+=" late";m="✓";sub="قضاء"}
+    else if(v==="missed"){c+=" miss";m="✕";sub="لم أصلِّها"}
+    else if(k==="fajr"){c+=" over";sub="خرج وقتها"}
+    else if(i>2){c+=" dis"}
+    return `<div class="prow ${k==="asr"?"cur":""}"><button class="${c}" onclick="tapCircle('${k}',${i})">${m}</button>
+      <div class="n">${n}<small>${sub}</small></div><div class="t">${t}</div></div>`}).join("");
+  $("today").innerHTML=`<div class="top"><div class="logo"></div><h1>صلاتي</h1><span class="pill">📍 الموقع</span></div>
+    <div class="streak"><small>لم تفوّت أي صلاة</small><b>${12+Object.values(S.log).filter(v=>v==="onTime").length}</b><small>صلاة في وقتها على التوالي</small></div>
+    ${lock}<div class="day"><h2>الثلاثاء ٢٢ ديسمبر</h2><div class="h">١٣ رجب ١٤٤٨</div>${rows}</div>`;
+}
+function tapCircle(k,i){
+  if(i>2&&!S.log[k]){toast("لم يدخل وقتها بعد");return}
+  if(S.activeLock===k){openFull();return}
+  openSheet(k);
+}
+function openSheet(k){
+  S.sheetFor=k;S.mosque=false;const name=PRAYERS.find(p=>p[0]===k)[1];const overdue=k==="fajr";
+  $("sheet").innerHTML=`<div class="grab"></div>
+    <h3>${overdue?`فاتك وقت ${name}`:`صلاة ${name}`}</h3>
+    <p>${overdue?`هل صلّيت ${name} في وقتها ونسيت تسجيلها، أم صلّيتها قضاءً بعد خروج وقتها؟`:"هل صلّيت؟"}</p>
+    ${overdue?"":`<button class="chip" id="mchip" onclick="S.mosque=!S.mosque;this.classList.toggle('on',S.mosque)">🕌 في المسجد</button>`}
+    <button class="btn p" onclick="logSheet('onTime')">صلّيت في الوقت</button>
+    <button class="btn s" onclick="logSheet('qada')">صلّيت قضاءً</button>
+    <button class="btn s" onclick="logSheet('missed')">فاتتني</button>
+    <button class="btn t" onclick="closeSheet()">إلغاء</button>`;
+  $("scrim").classList.add("show");$("sheet").classList.add("show");act("sheet opened: "+k);
+}
+function closeSheet(){$("scrim").classList.remove("show");$("sheet").classList.remove("show");S.sheetFor=null;renderState()}
+function logSheet(v){const k=S.sheetFor;S.log[k]=v;S.mosqueOf=S.mosqueOf||{};S.mosqueOf[k]=S.mosque&&v==="onTime";
+  closeSheet();renderToday();act(`check-in ${k}: ${v}${S.mosqueOf[k]?" (mosque)":""}`)}
+$("scrim").onclick=closeSheet;
+
+/* ---------- full prayer-time screen (variants) ---------- */
+function openFull(){if(!S.activeLock){toast("لا يوجد قفل نشط");return}
+  S.dhikr={stage:0,count:0,done:false};renderFull();$("full").classList.add("show");act("prayer-time screen opened")}
+function closeFull(){$("full").classList.remove("show");renderToday();renderState()}
+function unlock(how){
+  if(how==="prayed"){S.log.asr="onTime";S.activeLock=null;toast("تقبّل الله. فُتحت التطبيقات")}
+  if(how==="snooze"){S.activeLock=null;S.snoozedUntil="+15 دقيقة";toast("فُتح الجهاز ١٥ دقيقة، ثم يعود القفل")}
+  if(how==="emergency"){if(S.emergencyLeft<=0){toast("استنفدت التخطي الطارئ لليوم");return}
+    S.emergencyLeft--;S.activeLock=null;toast("تخطٍّ طارئ: لن يعود القفل لهذه الصلاة")}
+  act("unlock: "+how);
+}
+function count(){const d=S.dhikr;if(d.done)return;d.count++;
+  if(d.count>=DHIKR[d.stage].n){if(d.stage<3){d.stage++;d.count=0}else{d.done=true;toast("اكتملت الأذكار")}}
+  renderFull(true);renderState()}
+function holdBtn(label){return `<button class="hold" onpointerdown="holdStart(this)" onpointerup="holdEnd(this)" onpointerleave="holdEnd(this)"><i></i><span>${label} — اضغط مطوّلاً (متبقٍ اليوم: ${S.emergencyLeft})</span></button>`}
+function holdStart(b){b.classList.add("ing");b._t=setTimeout(()=>{b.classList.remove("ing");unlock("emergency");if(!S.activeLock)setTimeout(closeFull,500)},2000)}
+function holdEnd(b){clearTimeout(b._t);b.classList.remove("ing")}
+
+function renderFull(pulse){
+  const d=S.dhikr,cur=DHIKR[d.stage],f=$("full");
+  const header=`<div style="text-align:center"><div style="color:var(--dim)">حان وقت صلاة</div><div style="font-size:30px;font-weight:700">العصر</div></div>`;
+  if(variant==="A"){
+    f.innerHTML=`${header}
+      <div id="tapzone" style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;cursor:pointer;user-select:none">
+        <div class="ar ${pulse?"tap-pulse":""}" style="font-size:64px;line-height:1.3">${cur.ar}</div>
+        <div style="font-size:84px;font-weight:700;font-variant-numeric:tabular-nums;line-height:1.1;margin-top:10px">${d.done?"✓":d.count}</div>
+        <div style="color:var(--dim)">${d.done?"اكتملت":`${d.count} من ${cur.n}`}</div>
+        <div style="display:flex;gap:16px;margin-top:22px">${DHIKR.map((x,i)=>`<div style="text-align:center;font-size:12px;color:${i===d.stage?"#fff":"var(--dim)"}">
+          <div style="width:9px;height:9px;border-radius:50%;margin:0 auto 6px;${i<d.stage||d.done?"background:var(--brand)":i===d.stage?"background:var(--gold)":"border:1.5px solid var(--dim)"}"></div>${x.name}</div>`).join("")}</div>
+        <div class="chip" style="margin-top:22px">👆 اضغط في أي مكان للعدّ</div>
+      </div>
+      <button class="btn p" onclick="unlock('prayed');closeFull()">صلّيت</button>
+      <button class="btn g" onclick="unlock('snooze');closeFull()">ذكّرني بعد ١٥ دقيقة</button>
+      <div style="margin-top:8px">${holdBtn("تخطٍّ طارئ")}</div>`;
+    $("tapzone").onclick=count;
+  }
+  if(variant==="B"){
+    const total=cur.n,p=d.done?1:d.count/total,R=92,C=2*Math.PI*R;
+    f.innerHTML=`<div style="display:flex;gap:4px;margin-bottom:18px">${DHIKR.map((x,i)=>`<div style="flex:${x.n===3?1:3};height:5px;border-radius:3px;background:${i<d.stage||d.done?"var(--brand)":i===d.stage?"var(--gold)":"rgba(255,255,255,.15)"}"></div>`).join("")}</div>
+      ${header}
+      <div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center">
+        <button id="ring" style="position:relative;width:230px;height:230px">
+          <svg width="230" height="230" style="position:absolute;inset:0;transform:rotate(-90deg)"><circle cx="115" cy="115" r="${R}" fill="none" stroke="rgba(255,255,255,.1)" stroke-width="14"/>
+          <circle cx="115" cy="115" r="${R}" fill="none" stroke="var(--gold)" stroke-width="14" stroke-linecap="round" stroke-dasharray="${C}" stroke-dashoffset="${C*(1-p)}" style="transition:stroke-dashoffset .12s"/></svg>
+          <div style="position:relative;font-size:60px;font-weight:700;font-variant-numeric:tabular-nums">${d.done?"✓":d.count}</div>
+          <div style="position:relative;color:var(--dim)">من ${cur.n}</div>
+        </button>
+        <div class="ar ${pulse?"tap-pulse":""}" style="font-size:44px;margin-top:16px">${d.done?"لا إله إلا الله":cur.ar}</div>
+        <div class="gold" style="font-size:14px">${d.done?"":cur.lat}</div>
+      </div>
+      <button class="btn p" onclick="unlock('prayed');closeFull()">صلّيت</button>
+      <details style="margin-top:10px;color:var(--dim);text-align:center"><summary style="cursor:pointer;padding:8px">خيارات أخرى</summary>
+        <button class="btn g" onclick="unlock('snooze');closeFull()">ذكّرني بعد ١٥ دقيقة</button>
+        <div style="margin-top:6px">${holdBtn("تخطٍّ طارئ")}</div></details>`;
+    $("ring").onclick=count;
+  }
+  if(variant==="C"){
+    if(S.activeLock){
+      f.innerHTML=`<div style="flex:1;display:flex;flex-direction:column;justify-content:center;text-align:center">
+          <div style="font-size:15px;color:var(--dim)">التطبيقات مقفلة</div>
+          <div style="font-size:44px;font-weight:700;margin:6px 0">صلاة العصر</div>
+          <div class="ar gold" style="font-size:28px">حيّ على الصلاة</div>
+          <div style="margin-top:28px;color:var(--dim)">يخرج الوقت بعد</div>
+          <div style="font-size:40px;font-weight:600;font-variant-numeric:tabular-nums;direction:ltr">2:24:00</div>
+        </div>
+        <button class="btn p" onclick="unlock('prayed');renderFull()">صلّيت</button>
+        <button class="btn g" onclick="unlock('snooze');closeFull()">ذكّرني بعد ١٥ دقيقة</button>
+        <div style="margin-top:8px">${holdBtn("تخطٍّ طارئ")}</div>`;
+    }else{
+      f.innerHTML=`<div style="text-align:center;margin-bottom:14px"><div class="gold">✓ تقبّل الله، فُتحت التطبيقات</div><div style="font-size:24px;font-weight:700;margin-top:4px">أذكار بعد الصلاة</div></div>
+        <div id="list" style="flex:1;display:flex;flex-direction:column;gap:10px">${DHIKR.map((x,i)=>{
+          const c=i<d.stage||d.done?x.n:i===d.stage?d.count:0,act=i===d.stage&&!d.done;
+          return `<button ${act?'id="cur"':""} style="text-align:right;background:${act?"var(--rowB)":"var(--card)"};border-radius:12px;padding:14px;${act?"outline:2px solid var(--gold)":""}">
+            <div style="display:flex;justify-content:space-between;align-items:baseline"><span class="ar ${act&&pulse?"tap-pulse":""}" style="font-size:30px">${x.ar}</span>
+            <span style="font-size:22px;font-weight:700;font-variant-numeric:tabular-nums">${c}<small style="color:var(--dim);font-size:14px"> / ${x.n}</small></span></div>
+            <div style="height:4px;background:rgba(255,255,255,.1);border-radius:2px;margin-top:10px"><div style="height:100%;width:${c/x.n*100}%;background:${c===x.n?"var(--brand)":"var(--gold)"};border-radius:2px;transition:width .1s"></div></div></button>`}).join("")}
+          <div class="chip" style="align-self:center">👆 اضغط على الذكر الحالي للعدّ</div></div>
+        <button class="btn p" onclick="closeFull()">${d.done?"تم":"تخطَّ الأذكار"}</button>`;
+      const c=$("cur");if(c)c.onclick=count;
+    }
+  }
+}
+
+/* ---------- wiring ---------- */
+document.querySelectorAll("#modeSeg button").forEach(b=>b.onclick=()=>{S.mode=b.dataset.m;S.activeLock=S.mode==="lock"?"asr":null;
+  if(S.mode==="lock"&&S.log.asr)delete S.log.asr;renderToday();act("mode: "+S.mode)});
+$("fromShield").onclick=()=>{if(!S.activeLock){S.mode="lock";S.activeLock="asr";delete S.log.asr;renderToday()}openFull()};
+$("reset").onclick=()=>location.reload();
+function setVariant(v){variant=v;const u=new URL(location);u.searchParams.set("variant",v);history.replaceState(null,"",u);
+  if($("full").classList.contains("show"))renderFull();renderState()}
+const keys=Object.keys(VARIANTS);
+$("prev").onclick=()=>setVariant(keys[(keys.indexOf(variant)+keys.length-1)%keys.length]);
+$("next").onclick=()=>setVariant(keys[(keys.indexOf(variant)+1)%keys.length]);
+document.addEventListener("keydown",e=>{if(e.target.matches("input,textarea,[contenteditable]"))return;
+  if(e.key==="ArrowLeft")$("prev").click();if(e.key==="ArrowRight")$("next").click()});
+renderToday();renderState();
+</script>
+</body>
+</html>
