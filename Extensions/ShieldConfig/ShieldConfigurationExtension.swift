@@ -27,6 +27,9 @@ class ShieldConfigurationExtension: ShieldConfigurationDataSource {
         }
         let hint = String(localized: "سجّل صلاتك من هنا أو من تطبيق صلاتي لفتح التطبيق")
 
+        // علامة تشخيص مؤقتة: تثبت في «سجل الأخطاء» أن iOS شغّل الإضافة
+        SharedStore.shared.recordError("Shield shown: \(lock.map { "\($0.salah.rawValue)\($0.isTest ? " (test)" : "")" } ?? "no active lock")")
+
         return ShieldConfiguration(
             backgroundBlurStyle: nil,
             backgroundColor: Theme.uiShield,
