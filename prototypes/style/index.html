@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PROTOTYPE — اتجاه الشكل (تذكرة #7)</title>
+<meta name="claude:search" content="An interactive phone mock-up comparing visual styles for a prayer app's main screen and its prayer-time lock screen. Switch between the current rounded look, a printed mosque timetable look with sharp corners and hairlines, and a look where each prayer takes the real colour of the sky at its time. Dark, Arabic, right-to-left.">
+<!--
+  PROTOTYPE — throwaway. Wayfinder ticket #7 (MyPrayer).
+  Question: which visual direction should v1.1 adopt?
+  Variants via ?variant=0|A|B, the bottom bar, or ← →:
+    0 = the current app (reference only), A = printed mosque timetable, B = sky colours by time.
+  Each variant draws the Today screen and step 1 of the prayer-time screen (toggle beside the phone).
+  Check-in states follow ticket #6: on time = accent dark, qada = same accent light, missed = empty but distinct.
+  State lives in memory only.
+-->
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  body{margin:0;background:#0b0c0e;color:#fff;font-family:"IBM Plex Sans Arabic",system-ui,sans-serif;display:flex;gap:24px;
+       align-items:flex-start;justify-content:center;padding:24px 16px 96px;flex-wrap:wrap}
+  button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
+  .phone{width:390px;height:844px;border-radius:44px;position:relative;overflow:hidden;box-shadow:0 0 0 10px #222,0 30px 60px rgba(0,0,0,.6);flex:none}
+  .status{height:44px;display:flex;justify-content:space-between;align-items:center;padding:0 28px;font-size:14px;font-weight:600;direction:ltr;position:relative;z-index:2}
+  .scr{position:absolute;inset:44px 0 0 0;overflow-y:auto}
+  .side{width:330px;font-size:14px;line-height:1.6}
+  .box{background:#16181b;border:1px solid #2a2d31;border-radius:12px;padding:14px;margin-bottom:14px}
+  .box h4{margin:0 0 6px;font-size:15px}
+  .seg{display:flex;gap:6px;flex-wrap:wrap}.seg button{padding:7px 10px;border-radius:8px;background:#23262a}.seg button.on{background:#289693}
+  .switcher{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:6px;background:#f5f5f5;color:#111;
+            border-radius:999px;padding:6px;box-shadow:0 8px 24px rgba(0,0,0,.5);z-index:99;direction:ltr;font-family:system-ui}
+  .switcher button{width:36px;height:36px;border-radius:50%;background:#111;color:#fff;font-size:18px}
+  .switcher span{padding:0 12px;font-weight:600;font-size:14px;min-width:240px;text-align:center}
+  .num{font-variant-numeric:tabular-nums}
+  svg{display:block}
+</style>
+</head>
+<body>
+<div class="phone" id="phone"><div class="status" id="st"><span>4:12</span><span>5G ▮▮▮</span></div><div class="scr" id="scr"></div></div>
+<div class="side">
+  <div class="box"><h4>الشاشة</h4><div class="seg" id="viewSeg"><button data-v="today">اليوم</button><button data-v="lock">شاشة وقت الصلاة</button></div>
+    <p style="color:#9aa;margin:10px 0 0">الصفوف: الفجر في الوقت، الظهر قضاء، العصر فاتتني، المغرب وقتها الآن ولم تُسجَّل، العشاء لم يدخل. اضغط زر الصوت في أي صف لتبديل أذان / نغمة / صامت.</p></div>
+  <div class="box"><h4 id="vname"></h4><div id="vdesc"></div></div>
+</div>
+<div class="switcher"><button id="prev">‹</button><span id="lbl"></span><button id="next">›</button></div>
+
+<script>
+{
+const P=[
+  {k:"fajr",n:"الفجر",t:"6:11",s:"in",sun:"الشروق 8:06"},
+  {k:"dhuhr",n:"الظهر",t:"12:16",s:"qada"},
+  {k:"asr",n:"العصر",t:"2:08",s:"missed"},
+  {k:"maghrib",n:"المغرب",t:"4:25",s:"open",cur:true},
+  {k:"isha",n:"العشاء",t:"6:13",s:"future"},
+];
+const SKY={fajr:"#3E4C8A",dhuhr:"#5E9FCB",asr:"#C99A3E",maghrib:"#C95E36",isha:"#1D2747"};
+const SKYL={fajr:"#8E9AD6",dhuhr:"#A9D0EA",asr:"#E9CD8D",maghrib:"#EDA486",isha:"#6F7BA6"};
+const SND={adhan:"أذان",tone:"نغمة",silent:"صامت"};
+const sound={fajr:"adhan",dhuhr:"tone",asr:"tone",maghrib:"adhan",isha:"silent"};
+const ICON={
+  adhan:'<path d="M4 9v6h4l5 4V5L8 9H4z" fill="currentColor"/><path d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linecap="round"/>',
+  tone:'<path d="M12 3a6 6 0 0 0-6 6v4l-2 3h16l-2-3V9a6 6 0 0 0-6-6zM10 19a2 2 0 0 0 4 0" fill="currentColor"/>',
+  silent:'<path d="M4 9v6h4l5 4V5L8 9H4z" fill="currentColor"/><path d="M16 9l5 6M21 9l-5 6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>'};
+const ico=(m,sz=18)=>`<svg width="${sz}" height="${sz}" viewBox="0 0 24 24">${ICON[m]}</svg>`;
+const V={
+  "0":{name:"0 — الشكل الحالي (للمقارنة فقط)",desc:"التطبيق كما هو الآن: بطاقات وزوايا مستديرة كبيرة (20–28)، تدرّج في صف الصلاة الحالية، أخضر مزرق على رمادي داكن."},
+  "A":{name:"A — جدول مسجد مطبوع",desc:"مثل ورقة أوقات معلّقة في المسجد: لا بطاقات، أسطر يفصلها خط رفيع، زوايا شبه حادة (2–3)، أرقام كبيرة مصفوفة. خلفية فحمية دافئة ونص بلون الورق، ولون مميّز واحد: أخضر المسجد. الصلاة الحالية يعلّمها خط جانبي لا تدرّج."},
+  "B":{name:"B — ألوان السماء حسب الوقت",desc:"كل صلاة بلون السماء الحقيقي في وقتها: الفجر نيلي، الظهر سماوي، العصر عنبري، المغرب برتقالي محمر، العشاء كحلي. الشريط العلوي يأخذ لون الصلاة الحالية، وكل صف يحمل شريط لونه. سطوح مسطّحة بلا تدرّج، وزوايا 8. «في الوقت» بلون الصلاة غامقاً، و«قضاء» بلونها فاتحاً."},
+};
+const keys=Object.keys(V);
+let v=new URLSearchParams(location.search).get("variant")||"A"; if(!V[v])v="A";
+let view="today";
+const $=i=>document.getElementById(i);
+
+/* check circle per variant */
+function circ(p,acc,accL,ring,sz=26){
+  const s=p.s,r=sz/2-2;
+  if(s==="in")return `<svg width="${sz}" height="${sz}"><circle cx="${sz/2}" cy="${sz/2}" r="${r+1}" fill="${acc}"/><path d="M${sz*.3} ${sz*.52}l${sz*.13} ${sz*.13} ${sz*.27}-${sz*.3}" stroke="#fff" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+  if(s==="qada")return `<svg width="${sz}" height="${sz}"><circle cx="${sz/2}" cy="${sz/2}" r="${r+1}" fill="${accL}"/><path d="M${sz*.3} ${sz*.52}l${sz*.13} ${sz*.13} ${sz*.27}-${sz*.3}" stroke="${acc}" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+  if(s==="missed")return `<svg width="${sz}" height="${sz}"><circle cx="${sz/2}" cy="${sz/2}" r="${r}" fill="none" stroke="${ring}" stroke-opacity=".45" stroke-width="2" stroke-dasharray="3 3"/><path d="M${sz*.32} ${sz/2}h${sz*.36}" stroke="${ring}" stroke-opacity=".6" stroke-width="2" stroke-linecap="round"/></svg>`;
+  if(s==="open")return `<svg width="${sz}" height="${sz}"><circle cx="${sz/2}" cy="${sz/2}" r="${r}" fill="none" stroke="${ring}" stroke-width="2"/></svg>`;
+  return `<svg width="${sz}" height="${sz}"><circle cx="${sz/2}" cy="${sz/2}" r="${r}" fill="none" stroke="${ring}" stroke-opacity=".25" stroke-width="2"/></svg>`;
+}
+const caption=p=>({in:"في الوقت",qada:"قضاء",missed:"فاتتني",open:"",future:""})[p.s];
+
+function today0(){
+  const C={bg:"#121316",card:"#1E2024",card2:"#1B1D21",row:"#183733",rowB:"#1E4541",brand:"#289693"};
+  $("phone").style.background=C.bg;
+  return `<div style="padding:6px 18px 40px">
+   <div style="display:flex;align-items:center;gap:10px;margin:6px 0 14px"><div style="width:30px;height:30px;border-radius:8px;background:${C.brand}"></div><b style="font-size:22px;flex:1">صلاتي</b><span style="background:${C.card};padding:8px 14px;border-radius:999px;font-size:14px">📍 الموقع ›</span></div>
+   <div style="color:#aaa">لم تفوّت أي صلاة</div><div style="font-size:58px;font-weight:700;color:${C.brand};line-height:1.1">0 🔥</div><div style="margin-bottom:12px">صلاة في وقتها على التوالي</div>
+   <div style="display:flex;gap:12px;margin-bottom:16px">${["القبلة","الهجري"].map(x=>`<div style="flex:1;background:${C.card};border-radius:22px;padding:14px 16px;display:flex;justify-content:space-between;align-items:center"><div><div style="font-size:13px;color:#999">أرني</div><div style="font-size:19px">${x}</div></div><div style="width:46px;height:46px;border-radius:14px;background:${C.rowB}"></div></div>`).join("")}</div>
+   <div style="background:${C.card2};border-radius:28px;padding:16px"><div style="font-size:19px;font-weight:600">الثلاثاء ٢٢ ديسمبر</div><div style="color:#aaa;margin-bottom:12px">١٣ رجب ١٤٤٨</div>
+   ${P.map(p=>`<div style="display:flex;align-items:center;gap:14px;border-radius:20px;padding:10px 10px 10px 14px;margin-top:10px;min-height:64px;background:${p.cur?"linear-gradient(90deg,#16716C,#23948D)":C.row}">
+     ${circ(p,C.brand,"#7fd1cd","#fff")}<div style="flex:1"><div style="font-size:19px">${p.n}</div><div style="font-size:12px;color:#bbb">${caption(p)}</div></div>
+     <div style="text-align:left"><div class="num" style="font-size:19px;font-weight:600">${p.t}</div>${p.sun?`<div style="font-size:12px;color:#ccc">${p.sun}</div>`:""}</div>
+     <button data-snd="${p.k}" style="width:48px;height:48px;border-radius:15px;background:${p.cur?"rgba(0,0,0,.3)":C.rowB};display:grid;place-items:center;color:${C.brand}">${ico(sound[p.k])}</button></div>`).join("")}
+   </div></div>`;
+}
+function lock0(){
+  $("phone").style.background="#121316";
+  return `<div style="height:100%;display:flex;flex-direction:column;padding:60px 20px 30px;background:radial-gradient(120% 70% at 50% 0%,#1b2b2b,#121316 55%,#070808)">
+   <div style="flex:1;display:flex;flex-direction:column;justify-content:center;text-align:center"><div style="color:#999">التطبيقات مقفلة</div><div style="font-size:42px;font-weight:700">صلاة المغرب</div>
+   <div style="margin-top:26px;color:#999">يخرج الوقت بعد</div><div class="num" style="font-size:40px;direction:ltr">1:48:00</div></div>
+   <button style="padding:16px;border-radius:16px;background:#289693;font-size:17px;font-weight:600">صلّيت</button>
+   <button style="padding:16px;border-radius:16px;background:#1A3634;color:#5cc3bf;margin-top:10px;font-size:17px">ذكّرني لاحقاً</button>
+   <button style="padding:14px;color:#999;margin-top:6px">تخطٍّ طارئ</button></div>`;
+}
+
+function todayA(){
+  const C={bg:"#141312",ink:"#ECE6DA",dim:"rgba(236,230,218,.55)",line:"rgba(236,230,218,.14)",acc:"#3F9A6E",accL:"#A8D5BC"};
+  $("phone").style.background=C.bg;
+  return `<div style="padding:4px 22px 40px;color:${C.ink}">
+   <div style="display:flex;align-items:baseline;justify-content:space-between;border-bottom:1px solid ${C.line};padding:8px 0 12px">
+     <b style="font-size:20px">صلاتي</b><span style="font-size:14px;color:${C.dim}">الموقع ›</span></div>
+   <div style="display:flex;align-items:flex-end;justify-content:space-between;padding:18px 0 16px;border-bottom:1px solid ${C.line}">
+     <div><div style="font-size:13px;color:${C.dim}">على التوالي في الوقت</div><div class="num" style="font-size:56px;font-weight:300;line-height:1">0</div></div>
+     <div style="text-align:left"><div style="font-size:13px;color:${C.dim}">المغرب بعد</div><div class="num" style="font-size:28px;font-weight:500;direction:ltr">0:13:04</div></div></div>
+   <div style="display:flex;justify-content:space-between;padding:16px 0 8px"><div><div style="font-size:18px;font-weight:600">الثلاثاء ٢٢ ديسمبر</div><div style="font-size:13px;color:${C.dim}">١٣ رجب ١٤٤٨</div></div>
+     <div style="display:flex;gap:18px;font-size:20px;color:${C.dim}"><span>‹</span><span>›</span></div></div>
+   <div style="display:grid;grid-template-columns:30px 1fr auto 40px;font-size:12px;color:${C.dim};padding:8px 0;border-bottom:1px solid ${C.ink}"><span></span><span>الصلاة</span><span>الأذان</span><span></span></div>
+   ${P.map(p=>`<div style="display:grid;grid-template-columns:30px 1fr auto 40px;align-items:center;padding:13px 0;border-bottom:1px solid ${C.line};${p.cur?`box-shadow:inset -3px 0 0 ${C.acc};padding-right:10px;margin-right:-13px`:""}">
+     <span>${circ(p,C.acc,C.accL,C.ink,24)}</span>
+     <div><div style="font-size:18px;font-weight:${p.cur?600:400}">${p.n}</div>${caption(p)?`<div style="font-size:12px;color:${p.s==="missed"?"#D98A6A":C.dim}">${caption(p)}</div>`:""}${p.sun?`<div style="font-size:12px;color:${C.dim}">${p.sun}</div>`:""}</div>
+     <div class="num" style="font-size:24px;font-weight:${p.cur?600:300}">${p.t}</div>
+     <button data-snd="${p.k}" style="justify-self:end;color:${sound[p.k]==="silent"?C.dim:C.ink};padding:8px">${ico(sound[p.k],18)}</button></div>`).join("")}
+   <div style="display:grid;grid-template-columns:1fr 1fr;margin-top:22px;border:1px solid ${C.line};border-radius:3px">
+     <div style="padding:14px;border-left:1px solid ${C.line}">القبلة <span style="color:${C.dim}">١٣٧°</span></div><div style="padding:14px">التقويم الهجري</div></div>
+  </div>`;
+}
+function lockA(){
+  const C={bg:"#141312",ink:"#ECE6DA",dim:"rgba(236,230,218,.55)",line:"rgba(236,230,218,.14)",acc:"#3F9A6E"};
+  $("phone").style.background=C.bg;
+  return `<div style="height:100%;display:flex;flex-direction:column;padding:40px 22px 30px;color:${C.ink}">
+   <div style="border-bottom:1px solid ${C.ink};padding-bottom:10px;font-size:13px;color:${C.dim}">التطبيقات مقفلة</div>
+   <div style="flex:1;display:flex;flex-direction:column;justify-content:center">
+     <div style="font-size:15px;color:${C.dim}">حان وقت صلاة</div><div style="font-size:64px;font-weight:700;line-height:1.1">المغرب</div>
+     <div style="display:flex;justify-content:space-between;border-top:1px solid ${C.line};border-bottom:1px solid ${C.line};padding:14px 0;margin-top:26px">
+       <span style="color:${C.dim}">يخرج الوقت بعد</span><span class="num" style="font-size:22px;direction:ltr">1:48:00</span></div>
+     <div style="display:flex;justify-content:space-between;border-bottom:1px solid ${C.line};padding:14px 0"><span style="color:${C.dim}">الإقامة في مسجدي</span><span class="num" style="font-size:22px">4:32</span></div></div>
+   <button style="padding:16px;border-radius:3px;background:${C.acc};color:#fff;font-size:17px;font-weight:600">صلّيت</button>
+   <button style="padding:16px;border-radius:3px;border:1px solid ${C.ink};margin-top:10px;font-size:17px">ذكّرني لاحقاً</button>
+   <button style="padding:14px;color:${C.dim};margin-top:6px;text-decoration:underline;text-underline-offset:4px">تخطٍّ طارئ</button></div>`;
+}
+
+function todayB(){
+  const cur=P.find(p=>p.cur),bg="#101216",card="#1A1D23";
+  $("phone").style.background=bg;
+  return `<div style="background:${SKY[cur.k]};padding:8px 20px 22px;margin-top:-44px;padding-top:52px">
+     <div style="display:flex;justify-content:space-between;align-items:center"><b style="font-size:20px">صلاتي</b><span style="background:rgba(0,0,0,.22);padding:7px 12px;border-radius:8px;font-size:14px">الموقع ›</span></div>
+     <div style="margin-top:18px;font-size:14px;opacity:.85">${cur.n} الآن · العشاء بعد</div><div class="num" style="font-size:44px;font-weight:600;direction:ltr;text-align:right">1:48:00</div>
+     <div style="display:flex;gap:6px;margin-top:12px">${P.map(p=>`<div style="flex:1;height:6px;border-radius:3px;background:${SKY[p.k]};outline:${p.cur?"2px solid #fff":"0"};${p.cur?"":"filter:brightness(1.35)"}"></div>`).join("")}</div></div>
+   <div style="padding:14px 16px 40px">
+     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px"><div><div style="font-size:18px;font-weight:600">الثلاثاء ٢٢ ديسمبر</div><div style="font-size:13px;color:#9aa">١٣ رجب ١٤٤٨ · على التوالي: 0</div></div><div style="display:flex;gap:16px;font-size:20px;color:#9aa"><span>‹</span><span>›</span></div></div>
+     ${P.map(p=>`<div style="display:flex;align-items:center;gap:12px;background:${card};border-radius:8px;padding:12px 12px 12px 8px;margin-top:8px;border-right:5px solid ${SKY[p.k]};${p.cur?`background:${SKY[p.k]}26`:""}">
+       ${circ(p,SKY[p.k],SKYL[p.k],"#fff")}<div style="flex:1"><div style="font-size:18px;font-weight:${p.cur?600:400}">${p.n}</div>${caption(p)?`<div style="font-size:12px;color:#aab">${caption(p)}</div>`:""}${p.sun?`<div style="font-size:12px;color:#aab">${p.sun}</div>`:""}</div>
+       <div class="num" style="font-size:20px;font-weight:500">${p.t}</div>
+       <button data-snd="${p.k}" style="width:40px;height:40px;border-radius:8px;background:rgba(255,255,255,.06);display:grid;place-items:center;color:${sound[p.k]==="silent"?"#777":"#fff"}">${ico(sound[p.k])}</button></div>`).join("")}
+     <div style="display:flex;gap:8px;margin-top:14px">${["القبلة","التقويم الهجري"].map(x=>`<div style="flex:1;background:${card};border-radius:8px;padding:14px">${x}</div>`).join("")}</div>
+   </div>`;
+}
+function lockB(){
+  const k="maghrib";$("phone").style.background=SKY[k];
+  return `<div style="height:100%;display:flex;flex-direction:column;padding:50px 20px 30px;background:${SKY[k]}">
+   <div style="flex:1;display:flex;flex-direction:column;justify-content:center;text-align:center">
+     <div style="opacity:.85">التطبيقات مقفلة</div><div style="font-size:52px;font-weight:700">صلاة المغرب</div>
+     <div style="margin-top:26px;opacity:.85">يخرج الوقت بعد</div><div class="num" style="font-size:40px;direction:ltr">1:48:00</div></div>
+   <button style="padding:16px;border-radius:8px;background:#fff;color:${SKY[k]};font-size:17px;font-weight:700">صلّيت</button>
+   <button style="padding:16px;border-radius:8px;background:rgba(0,0,0,.2);margin-top:10px;font-size:17px">ذكّرني لاحقاً</button>
+   <button style="padding:14px;margin-top:6px;opacity:.8">تخطٍّ طارئ</button></div>`;
+}
+
+const R={"0":[today0,lock0],"A":[todayA,lockA],"B":[todayB,lockB]};
+function render(){
+  $("scr").innerHTML=R[v][view==="today"?0:1]();
+  $("lbl").textContent=V[v].name;$("vname").textContent=V[v].name;$("vdesc").textContent=V[v].desc;
+  document.querySelectorAll("#viewSeg button").forEach(b=>b.classList.toggle("on",b.dataset.v===view));
+  document.querySelectorAll("[data-snd]").forEach(b=>b.onclick=()=>{const o=["adhan","tone","silent"];sound[b.dataset.snd]=o[(o.indexOf(sound[b.dataset.snd])+1)%3];render()});
+}
+function setV(n){v=n;const u=new URL(location);u.searchParams.set("variant",n);history.replaceState(null,"",u);render()}
+$("prev").onclick=()=>setV(keys[(keys.indexOf(v)+keys.length-1)%keys.length]);
+$("next").onclick=()=>setV(keys[(keys.indexOf(v)+1)%keys.length]);
+document.addEventListener("keydown",e=>{if(e.key==="ArrowLeft")$("prev").click();if(e.key==="ArrowRight")$("next").click()});
+document.querySelectorAll("#viewSeg button").forEach(b=>b.onclick=()=>{view=b.dataset.v;render()});
+render();
+}
+</script>
+</body>
+</html>
