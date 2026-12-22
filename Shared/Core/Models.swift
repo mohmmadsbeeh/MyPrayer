@@ -128,12 +128,15 @@ struct AppSettings: Codable, Equatable {
 
     // التنبيهات
     var notificationsEnabled: Bool = true
+    /// قديم (قبل v1.1): الصلوات التي لها إشعار. يُقرأ للترحيل فقط
     var adhanNotify: Set<Salah> = Set(Salah.allCases)
     var iqamaNotify: Bool = true
     var iqamaReminderMinutes: Int = 10
     var preAdhanMinutes: Int = 0
-    /// اسم ملف الصوت لكل صلاة داخل مجلد الأصوات (فارغ = الصوت الافتراضي)
+    /// قديم (قبل v1.1): اسم ملف الصوت لكل صلاة. يُقرأ للترحيل فقط
     var adhanSound: [String: String] = [:]
+    /// تنبيه كل صلاة: أذان (بصوت) / نغمة / صامت
+    var alerts: [String: SalahAlert] = [:]
     var fajrAlarm: Bool = false
     var fajrAlarmRepeats: Int = 3
 
@@ -174,6 +177,8 @@ struct AppSettings: Codable, Equatable {
         iqamaReminderMinutes = v(.iqamaReminderMinutes, d.iqamaReminderMinutes)
         preAdhanMinutes = v(.preAdhanMinutes, d.preAdhanMinutes)
         adhanSound = v(.adhanSound, d.adhanSound)
+        alerts = (try? c.decode([String: SalahAlert].self, forKey: .alerts))
+            ?? Self.migratedAlerts(notify: adhanNotify, sound: adhanSound)
         fajrAlarm = v(.fajrAlarm, d.fajrAlarm)
         fajrAlarmRepeats = v(.fajrAlarmRepeats, d.fajrAlarmRepeats)
         lockEnabled = v(.lockEnabled, d.lockEnabled)
@@ -190,6 +195,23 @@ struct AppSettings: Codable, Equatable {
     var hasLocation: Bool { latitude != nil && longitude != nil }
 
     func adjustment(for s: Salah) -> Int { adhanAdjust[s.rawValue] ?? 0 }
+
+    func alert(for s: Salah) -> SalahAlert {
+        alerts[s.rawValue] ?? SalahAlert(kind: .adhan, voice: AdhanVoice.defaultID(for: s))
+    }
+
+    mutating func setAlert(_ a: SalahAlert, for s: Salah) { alerts[s.rawValue] = a }
+
+    /// ترحيل الإعدادات القديمة: صوت خاص ← أذان به؛ إشعار بلا صوت خاص ← أذان افتراضي؛ إشعار مطفأ ← صامت
+    static func migratedAlerts(notify: Set<Salah>, sound: [String: String]) -> [String: SalahAlert] {
+        var out: [String: SalahAlert] = [:]
+        for s in Salah.allCases {
+            let custom = sound[s.rawValue].flatMap { $0.isEmpty ? nil : ($0 as NSString).deletingPathExtension }
+            let voice = custom ?? AdhanVoice.defaultID(for: s)
+            out[s.rawValue] = SalahAlert(kind: notify.contains(s) ? .adhan : .silent, voice: voice)
+        }
+        return out
+    }
 }
 
 // MARK: - Mosque

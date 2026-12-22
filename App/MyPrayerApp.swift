@@ -40,6 +40,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
                      didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
         UNUserNotificationCenter.current().delegate = self
         NotificationScheduler.registerCategories()
+        AdhanLibrary.installBuiltinClips()
         BGTaskScheduler.shared.register(forTaskWithIdentifier: Self.refreshID, using: nil) { task in
             guard let task = task as? BGAppRefreshTask else { return }
             Self.handleRefresh(task)
@@ -71,13 +72,36 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
             completionHandler([])
             return
         }
+        // التطبيق مفتوح وقت الأذان: الأذان كاملاً بدل المقطع (يحترم زر الصامت)
+        if let voice = Self.adhanVoice(notification) {
+            DispatchQueue.main.async { AdhanPlayer.shared.play(voice, respectSilent: true) }
+            completionHandler([.banner, .list])
+            return
+        }
         completionHandler([.banner, .sound, .list])
+    }
+
+    /// صوت الأذان الكامل لإشعار أذان، إن كان تنبيه الصلاة ما زال «أذان»
+    private static func adhanVoice(_ n: UNNotification) -> AdhanVoice? {
+        let info = n.request.content.userInfo
+        guard let id = info[NotificationScheduler.adhanVoiceKey] as? String,
+              let raw = info["salah"] as? String, let s = Salah(rawValue: raw),
+              SharedStore.shared.settings.alert(for: s).kind == .adhan else { return nil }
+        return AdhanLibrary.voice(id)
     }
 
     /// الضغط على إشعار صلاة أو على «صلّيت»: يفتح نافذة التسجيل
     func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse,
                                 withCompletionHandler completionHandler: @escaping () -> Void) {
         let info = response.notification.request.content.userInfo
+        // فتح إشعار الأذان وقت الأذان: يُشغَّل الأذان كاملاً (التسجيل يأتي بعد الصلاة من «صلّيت»)
+        if response.actionIdentifier == UNNotificationDefaultActionIdentifier,
+           Date().timeIntervalSince(response.notification.date) < 15 * 60,
+           let voice = Self.adhanVoice(response.notification) {
+            DispatchQueue.main.async { AdhanPlayer.shared.play(voice) }
+            completionHandler()
+            return
+        }
         if [NotificationScheduler.actionPrayed, UNNotificationDefaultActionIdentifier].contains(response.actionIdentifier),
            let raw = info["salah"] as? String, let s = Salah(rawValue: raw), let day = info["day"] as? String {
             PendingCheckIn.set(s, day: day)
@@ -221,7 +245,13 @@ struct MainTabs: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Theme.background)
-        .overlay(alignment: .bottom) { UndoBar().padding(.bottom, 8) }
+        .overlay(alignment: .bottom) {
+            VStack(spacing: 8) {
+                AdhanBar()
+                UndoBar()
+            }
+            .padding(.bottom, 8)
+        }
         .safeAreaInset(edge: .bottom, spacing: 0) { FlatTabBar(selection: $tab) }
         .ignoresSafeArea(.keyboard)
     }

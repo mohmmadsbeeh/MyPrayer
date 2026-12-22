@@ -38,6 +38,7 @@ struct PrayerTimeScreen: View {
             }
         }
         .overlay(alignment: .bottom) { UndoBar().padding(.bottom, 24) }
+        .overlay(alignment: .top) { AdhanBar().padding(.top, 8) }
         .animation(.easeOut(duration: 0.2), value: step)
         .foregroundStyle(Theme.paper)
         .preferredColorScheme(.dark)

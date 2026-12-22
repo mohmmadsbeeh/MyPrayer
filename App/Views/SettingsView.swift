@@ -1,4 +1,3 @@
-import AVFoundation
 import SwiftUI
 import UIKit
 import UniformTypeIdentifiers
@@ -8,12 +7,10 @@ struct SettingsView: View {
     @Environment(LocationProvider.self) private var location
 
     @State private var showCity = false
-    @State private var showSoundImporter = false
+    @State private var alertFor: Salah?
     @State private var showBackupImporter = false
     @State private var exportURL: URL?
     @State private var confirmErase = false
-    @State private var sounds = AdhanSounds.all()
-    @State private var player: AVAudioPlayer?
     @State private var message: String?
 
     var body: some View {
@@ -32,17 +29,7 @@ struct SettingsView: View {
         .themedList()
         .navigationTitle("الإعدادات")
         .sheet(isPresented: $showCity) { CitySearchView() }
-        .fileImporter(isPresented: $showSoundImporter, allowedContentTypes: [.audio]) { result in
-            if case .success(let url) = result {
-                do {
-                    _ = try AdhanSounds.importFile(url, name: url.deletingPathExtension().lastPathComponent)
-                    sounds = AdhanSounds.all()
-                    message = String(localized: "أُضيف الصوت. اختره لأي صلاة بالأسفل.")
-                } catch {
-                    message = String(localized: "تعذّر استيراد الصوت: \(error.localizedDescription)")
-                }
-            }
-        }
+        .sheet(item: $alertFor) { s in AlertSheet(salah: s) }
         .fileImporter(isPresented: $showBackupImporter, allowedContentTypes: [.json]) { result in
             if case .success(let url) = result {
                 do {
@@ -156,12 +143,18 @@ struct SettingsView: View {
             Toggle("التنبيهات", isOn: model.binding(\.notificationsEnabled))
             if model.settings.notificationsEnabled {
                 ForEach(Salah.allCases) { s in
-                    Toggle(isOn: Binding(
-                        get: { model.settings.adhanNotify.contains(s) },
-                        set: { on in model.update { if on { $0.adhanNotify.insert(s) } else { $0.adhanNotify.remove(s) } } }
-                    )) {
-                        Label(String(localized: "أذان \(s.name)"), systemImage: s.symbol)
+                    let a = model.settings.alert(for: s)
+                    Button { alertFor = s } label: {
+                        HStack {
+                            Label(s.name, systemImage: s.symbol)
+                            Spacer()
+                            Text(a.kind == .adhan ? (AdhanLibrary.voice(a.voice)?.name ?? a.kind.title) : a.kind.title)
+                                .foregroundStyle(Theme.paperMute)
+                            Image(systemName: a.kind.symbol).foregroundStyle(Theme.paperMute)
+                        }
+                        .contentShape(Rectangle())
                     }
+                    .buttonStyle(.plain)
                 }
                 Picker("تذكير قبل الأذان", selection: model.binding(\.preAdhanMinutes)) {
                     Text("بدون").tag(0)
@@ -183,42 +176,9 @@ struct SettingsView: View {
 
     private var soundsSection: some View {
         Section {
-            Button { showSoundImporter = true } label: {
-                Label("إضافة صوت أذان من الملفات", systemImage: "plus.circle")
-            }
-            ForEach(sounds) { sound in
-                HStack {
-                    Text(sound.title)
-                    Spacer()
-                    Button { play(sound) } label: { Image(systemName: "play.circle") }
-                        .buttonStyle(.borderless)
-                        .accessibilityLabel(Text("تشغيل \(sound.title)"))
-                }
-                .swipeActions {
-                    Button(role: .destructive) {
-                        AdhanSounds.delete(sound)
-                        model.update { s in
-                            for (k, v) in s.adhanSound where v == sound.file { s.adhanSound[k] = nil }
-                        }
-                        sounds = AdhanSounds.all()
-                    } label: { Label("حذف", systemImage: "trash") }
-                }
-            }
-            if !sounds.isEmpty {
-                ForEach(Salah.allCases) { s in
-                    Picker(s.name, selection: Binding(
-                        get: { model.settings.adhanSound[s.rawValue] ?? "" },
-                        set: { v in model.update { $0.adhanSound[s.rawValue] = v.isEmpty ? nil : v } }
-                    )) {
-                        Text("الصوت الافتراضي").tag("")
-                        ForEach(sounds) { sound in Text(sound.title).tag(sound.file) }
-                    }
-                }
-            }
-        } header: {
-            Text("صوت الأذان")
+            NavigationLink { SoundCreditsView() } label: { Text("حقوق الأصوات") }
         } footer: {
-            Text("يُستخدم أول ٢٩ ثانية من الملف (حد iOS لأصوات التنبيهات).")
+            Text("اختر لكل صلاة أذاناً أو نغمة أو صامتاً، وأضف أذانك الخاص، من زر السماعة بجانب كل صلاة.")
         }
     }
 
@@ -274,9 +234,4 @@ struct SettingsView: View {
         if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
     }
 
-    private func play(_ sound: AdhanSounds.Sound) {
-        guard let url = AdhanSounds.url(sound) else { return }
-        player = try? AVAudioPlayer(contentsOf: url)
-        player?.play()
-    }
 }

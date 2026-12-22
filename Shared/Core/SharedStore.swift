@@ -159,7 +159,7 @@ final class SharedStore {
         for key in [Key.settings, Key.log, Key.mosque, Key.selection, Key.activeLock, Key.emergency, Key.decodeFailures] {
             defaults.removeObject(forKey: key)
         }
-        if let folder = AppGroup.soundsFolder {
+        for folder in [AppGroup.soundsFolder, AdhanLibrary.fullFolder].compactMap({ $0 }) {
             try? FileManager.default.removeItem(at: folder)
         }
     }
