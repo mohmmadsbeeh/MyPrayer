@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>سماء متحركة حسب وقت الصلاة</title>
+<meta name="claude:search" content="نموذج تفاعلي لخلفية سماء متحركة تتبع أوقات الصلاة الخمس داخل هاتف: شمس تشرق مع الفجر وتعلو ظهراً وتغرب مع المغرب، وليل بقمر ونجوم مع العشاء، فوق صورة ظلية لمسجد. يختار الزائر الصلاة أو يحرّك الساعة أو يشغّل اليوم كله، ويبدّل بين شاشة وقت الصلاة وشاشة اليوم. ألوان فحمية مع سماء متدرجة.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#141312;--ink:#ECE6DA;--mute:#9b958b;--line:#2d2a27;--acc:#3F9A6E;--accl:#A8D5BC}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans Arabic",system-ui,sans-serif;overflow-x:clip}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,input:focus-visible{outline:2px solid var(--accl);outline-offset:2px}
+.top{max-width:1120px;margin:0 auto;padding:32px 16px 0}
+h1{font-size:clamp(30px,5vw,46px);line-height:1.05;margin:0 0 10px;font-weight:700}
+.lead{color:var(--mute);max-width:62ch;margin:0}
+main{max-width:1120px;margin:0 auto;padding:28px 16px 56px;display:grid;grid-template-columns:minmax(0,360px) minmax(0,1fr);gap:48px;align-items:start}
+@media(max-width:780px){main{grid-template-columns:minmax(0,1fr);gap:28px}}
+
+.phone{width:100%;max-width:340px;aspect-ratio:9/19.5;border-radius:48px;background:#050505;position:relative;margin-inline:auto;box-shadow:0 0 0 1px #3a3633,0 40px 80px rgba(0,0,0,.55)}
+.scr{position:absolute;inset:9px;border-radius:40px;overflow:hidden;background:var(--bg)}
+.view{position:absolute;inset:0;display:none}
+.view.on{display:block}
+canvas{display:block;width:100%;height:100%}
+.sb{display:flex;justify-content:space-between;padding:14px 26px 0;font-size:13px;font-weight:600;direction:ltr}
+.shade{text-shadow:0 1px 14px rgba(0,0,0,.35)}
+
+/* prayer-time screen */
+#lock canvas{position:absolute;inset:0}
+#lock .ov{position:absolute;inset:0 0 auto;text-align:center;color:#fff}
+.by{margin:34px 0 4px;font-size:13px;opacity:.85}
+#ln{font-size:44px;line-height:1.05;margin:0;font-weight:700}
+.lt{margin:6px 0 0;font-size:15px;opacity:.92}
+.cd{margin:14px 0 0;font-size:14px;opacity:.9}
+.cd b{display:block;font-size:30px;font-weight:600;letter-spacing:.5px}
+.act{position:absolute;inset:auto 0 0;padding:0 20px 26px;display:grid;gap:10px}
+.pri{height:52px;border:0;border-radius:3px;background:var(--ink);color:#141312;font-weight:700;font-size:17px}
+.sec{height:46px;border:1px solid #4a4640;border-radius:3px;background:transparent;font-weight:500}
+.row{display:flex;justify-content:space-between;align-items:center}
+.chip{height:36px;padding:0 12px;border:1px solid #4a4640;border-radius:3px;background:transparent;font-size:13px}
+.lnk{background:none;border:0;color:var(--mute);font-size:13px;height:36px;text-decoration:underline;text-underline-offset:3px}
+
+/* today */
+#today{display:none;flex-direction:column}
+#today.on{display:flex}
+.hd{position:relative;height:44%;flex:none}
+.hd canvas{position:absolute;inset:0}
+.hov{position:absolute;inset:0;color:#fff}
+.meta{display:flex;justify-content:space-between;padding:14px 22px 0;font-size:13px}
+.meta span:last-child{opacity:.85}
+.nx{padding:10px 22px 0}
+.nx small{font-size:13px;opacity:.85}
+#tn{font-size:34px;line-height:1.05;margin:2px 0 0;font-weight:700}
+#tt{margin:4px 0 0;font-size:14px;opacity:.92}
+#list{list-style:none;margin:0;padding:6px 0 0;flex:1}
+#list li{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:16px;padding:0 22px;height:54px;border-bottom:1px solid var(--line);border-inline-start:2px solid transparent;cursor:pointer}
+#list li.cur{border-inline-start-color:var(--acc)}
+#list li.fu{color:var(--mute)}
+.nm{font-weight:600}
+.nm small{display:block;font-weight:400;font-size:12px;color:var(--mute);margin-top:-3px}
+.tm{font-variant-numeric:tabular-nums;font-size:17px}
+.c{width:22px;height:22px;border-radius:50%;border:1.5px solid var(--ink);position:relative}
+.c.on{background:var(--acc);border-color:var(--acc)}
+.c.qa{background:var(--accl);border-color:var(--accl)}
+.c.mi{border-style:dashed;border-color:var(--mute)}
+.c.mi::after{content:"";position:absolute;inset:9px 5px auto;height:1.5px;background:var(--mute)}
+.c.fu{border-color:#4a4640}
+.tab{display:flex;justify-content:space-around;border-top:1px solid var(--line);padding:10px 0 20px;font-size:12px;color:var(--mute)}
+.tab b{color:var(--ink);font-weight:600}
+
+/* controls */
+.ctl h2{font-size:15px;font-weight:600;margin:0 0 10px;color:var(--mute)}
+.ctl section{padding:0 0 26px;margin:0 0 26px;border-bottom:1px solid var(--line)}
+.ctl section:last-child{border:0}
+.pr{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+.pr button{border:1px solid #3d3a36;border-radius:3px;background:transparent;padding:10px 4px;min-height:64px;display:grid;gap:2px;justify-items:center;overflow:hidden;position:relative}
+.pr button span{font-weight:600;font-size:15px}
+.pr button small{font-size:13px;color:var(--mute);font-variant-numeric:tabular-nums}
+.pr button i{position:absolute;inset:auto 0 0;height:4px}
+.pr button[aria-pressed=true]{border-color:var(--ink);background:#1e1c1a}
+.sl{display:flex;align-items:center;gap:14px}
+.sl input{flex:1;accent-color:var(--acc);height:44px}
+.sl output{font-size:22px;font-weight:600;font-variant-numeric:tabular-nums;width:3.2em;text-align:center}
+.play{margin-top:8px;height:46px;padding:0 18px;border-radius:3px;border:1px solid var(--acc);background:var(--acc);color:#0f1a14;font-weight:700}
+.play[aria-pressed=true]{background:transparent;color:var(--accl)}
+.seg{display:inline-flex;border:1px solid #3d3a36;border-radius:3px;overflow:hidden}
+.seg button{border:0;background:transparent;padding:0 16px;height:44px;color:var(--mute)}
+.seg button[aria-pressed=true]{background:var(--ink);color:#141312;font-weight:600}
+.two{display:flex;flex-wrap:wrap;gap:22px}
+.notes{margin:0;padding:0;list-style:none;display:grid;gap:8px}
+.notes li{display:grid;grid-template-columns:110px minmax(0,1fr);gap:12px;font-size:15px}
+.notes b{font-weight:600}
+.notes span{color:var(--mute)}
+.fine{font-size:13px;color:var(--mute);margin:14px 0 0}
+</style>
+</head>
+<body>
+<header class="top">
+  <h1>سماء تتبع وقت الصلاة</h1>
+  <p class="lead">الفجر بشمس طالعة، والظهر بشمس بنص السما، والعصر بشمس مايلة، والمغرب بغروب، والعشا بليل وقمر ونجوم. اختار صلاة، أو حرّك الساعة، أو شغّل اليوم كله.</p>
+</header>
+<main>
+  <div class="phone" aria-label="معاينة التطبيق">
+    <div class="scr">
+      <section id="lock" class="view on" aria-label="شاشة وقت الصلاة">
+        <canvas id="c1"></canvas>
+        <div class="ov shade">
+          <div class="sb"><span id="clk1">15:52</span><span>100%</span></div>
+          <p class="by">مقفل بواسطة صلاتي</p>
+          <h2 id="ln">العصر</h2>
+          <p class="lt" id="lt">حان وقت صلاة العصر</p>
+          <p class="cd"><b id="cd">2:52</b><span id="cdl">باقي حتى المغرب</span></p>
+        </div>
+        <div class="act">
+          <button class="pri" type="button">صلّيت</button>
+          <button class="sec" type="button">ذكّرني لاحقاً</button>
+          <div class="row"><button class="chip" type="button">في المسجد</button><button class="lnk" type="button">تخطٍّ طارئ</button></div>
+        </div>
+      </section>
+      <section id="today" class="view" aria-label="شاشة اليوم">
+        <div class="hd">
+          <canvas id="c2"></canvas>
+          <div class="hov shade">
+            <div class="sb"><span id="clk2">15:52</span><span>100%</span></div>
+            <div class="meta"><span>الثلاثاء ٢٢ كانون الأول</span><span>سلسلة 12</span></div>
+            <div class="nx"><small id="tl">الصلاة الحالية</small><h2 id="tn">العصر</h2><p id="tt">15:52 · باقي 2:52 حتى المغرب</p></div>
+          </div>
+        </div>
+        <ul id="list"></ul>
+        <div class="tab"><b>اليوم</b><span>السجل</span><span>الإعدادات</span></div>
+      </section>
+    </div>
+  </div>
+
+  <div class="ctl">
+    <section>
+      <h2>الصلاة</h2>
+      <div class="pr" id="pr"></div>
+    </section>
+    <section>
+      <h2>الساعة</h2>
+      <div class="sl"><input id="hr" type="range" min="0" max="23.98" step="0.02" value="15.87" aria-label="الساعة"><output id="ho">15:52</output></div>
+      <button class="play" id="play" type="button" aria-pressed="false">شغّل اليوم كله</button>
+    </section>
+    <section class="two">
+      <div><h2>الشاشة</h2><div class="seg" id="scr"><button type="button" data-v="lock" aria-pressed="true">وقت الصلاة</button><button type="button" data-v="today" aria-pressed="false">اليوم</button></div></div>
+      <div><h2>الحركة</h2><div class="seg" id="mot"><button type="button" data-v="1" aria-pressed="true">هادئة</button><button type="button" data-v="0" aria-pressed="false">ثابتة</button></div></div>
+    </section>
+    <section>
+      <h2>شو اللي بيتحرك</h2>
+      <ul class="notes">
+        <li><b>الشمس</b><span>بتمشي قوس من الشروق للغروب، وبيصير لونها برتقالي لما تكون واطية.</span></li>
+        <li><b>السما</b><span>بيتغيّر لونها بالتدريج بين الصلوات، ما في قفزة.</span></li>
+        <li><b>الغيوم</b><span>بتمشي ببطء كتير، وبتاخد لون الغروب بالمسا.</span></li>
+        <li><b>الليل</b><span>هلال ونجوم بتلمع خفيف، وشبابيك المسجد بتضوي.</span></li>
+      </ul>
+      <p class="fine">الأوقات هون للتجربة بس. بالتطبيق رح تمشي الشمس حسب أوقات الشروق والمغرب الحقيقية.</p>
+    </section>
+  </div>
+</main>
+
+<script>
+{
+const P=[
+  {n:'الفجر',t:'05:41',sky:'#e58e62'},
+  {n:'الظهر',t:'12:48',sky:'#6fb2e8'},
+  {n:'العصر',t:'15:52',sky:'#efd8a8'},
+  {n:'المغرب',t:'18:44',sky:'#f07a45'},
+  {n:'العشاء',t:'20:18',sky:'#2a3566'}
+];
+P.forEach(p=>{const [a,b]=p.t.split(':');p.h=+a+b/60});
+const STATE=['on','qa','on','mi','on'];
+const K=[[0,'#050816','#0a1030','#161c3c'],[4.6,'#0a1230','#1f2a5a','#463c6c'],[5.5,'#1c2c5e','#6b5b8e','#e58e62'],[6.5,'#3d6aa8','#9fb6d6','#f6c08a'],[9,'#3f84c6','#86bce6','#cfe6f5'],[13,'#2c7cc8','#6fb2e8','#bfe0f6'],[15.8,'#3a7fbe','#8dbfe2','#efd8a8'],[17.8,'#3d5f9a','#c08a7a','#f3a55c'],[18.8,'#2a2f66','#a24f6a','#f07a45'],[19.6,'#141a44','#3c2f63','#7a4060'],[20.5,'#070c24','#0f1638','#1c2448'],[24,'#050816','#0a1030','#161c3c']];
+const SR=5.4,SS=18.95,MR=19.3,ML=10.6;
+const $=i=>document.getElementById(i);
+const wrap=h=>((h%24)+24)%24;
+const hex=s=>[1,3,5].map(i=>parseInt(s.slice(i,i+2),16));
+const mix=(a,b,t)=>a.map((v,i)=>Math.round(v+(b[i]-v)*t));
+const rgb=(c,a=1)=>`rgba(${c[0]},${c[1]},${c[2]},${a})`;
+const fmt=h=>{h=wrap(h);let m=Math.round(h*60)%1440;return String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0')};
+const dur=d=>{let m=Math.round(d*60);return Math.floor(m/60)+':'+String(m%60).padStart(2,'0')};
+function skyAt(h){h=wrap(h);let i=0;while(K[i+1][0]<h)i++;const a=K[i],b=K[i+1];let t=(h-a[0])/(b[0]-a[0]);t=t*t*(3-2*t);return [1,2,3].map(j=>mix(hex(a[j]),hex(b[j]),t))}
+function night(h){h=wrap(h);if(h>=20.4||h<=4.4)return 1;if(h>19&&h<20.4)return (h-19)/1.4;if(h>4.4&&h<5.9)return 1-(h-4.4)/1.5;return 0}
+function cur(h){h=wrap(h+.02);let i=4;for(let j=0;j<5;j++)if(h>=P[j].h)i=j;return i}
+
+let seed=7;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
+const STARS=Array.from({length:110},()=>({x:rnd(),y:rnd()**1.4,r:.4+rnd()*1.1,b:.4+rnd()*.6,f:.6+rnd()*1.8,p:rnd()*6.3}));
+const CL=Array.from({length:4},(_,i)=>({x:rnd()*1.4,y:.66+rnd()*.18,s:.07+rnd()*.06,v:.004+rnd()*.006,a:.6+rnd()*.4}));
+const PUFF=[[0,0,1],[.9,.15,.75],[-.85,.2,.7],[.35,-.35,.7],[-.3,-.25,.6]];
+const dpr=Math.min(2,window.devicePixelRatio||1);
+const mc=document.createElement('canvas');
+function moonImg(r){const s=Math.ceil(r*2+6);mc.width=mc.height=s;const m=mc.getContext('2d');m.fillStyle='#f4efe0';m.beginPath();m.arc(s/2,s/2,r,0,7);m.fill();m.globalCompositeOperation='destination-out';m.beginPath();m.arc(s/2+r*.48,s/2-r*.22,r*.9,0,7);m.fill();m.globalCompositeOperation='source-over';return mc}
+
+let H=15.87,T=0,tw=null,play=false,scr='lock',motion=!matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+function draw(cv,hr){
+  const c=cv.getContext('2d'),w=cv.width,h=cv.height;if(!w||!h)return;
+  const hy=h*hr,s=skyAt(H),n=night(H),arc=hy*.88;
+  const g=c.createLinearGradient(0,0,0,hy);g.addColorStop(0,rgb(s[0]));g.addColorStop(.62,rgb(s[1]));g.addColorStop(1,rgb(s[2]));
+  c.fillStyle=g;c.fillRect(0,0,w,h);
+  if(n>0)for(const st of STARS){const a=n*st.b*(.6+.4*Math.sin(T*st.f+st.p));c.fillStyle=`rgba(255,250,235,${a})`;c.beginPath();c.arc(st.x*w,st.y*hy*.92,st.r*dpr,0,7);c.fill()}
+  const sp=(wrap(H)-SR)/(SS-SR),sr=w*.05;
+  if(sp>-.15&&sp<1.15){
+    const e=Math.max(0,Math.sin(Math.PI*sp)),low=1-e,x=w*(.1+.8*sp),y=hy-Math.sin(Math.PI*sp)*arc;
+    const hg=c.createRadialGradient(x,hy,0,x,hy,w*.95);hg.addColorStop(0,`rgba(255,150,80,${.55*low**2})`);hg.addColorStop(1,'rgba(255,150,80,0)');c.fillStyle=hg;c.fillRect(0,0,w,hy);
+    const col=mix([255,165,90],[255,248,226],Math.min(1,e*1.6)),R=sr*(4+2*low);
+    const gl=c.createRadialGradient(x,y,sr*.6,x,y,R);gl.addColorStop(0,rgb(col,.5));gl.addColorStop(1,rgb(col,0));c.fillStyle=gl;c.beginPath();c.arc(x,y,R,0,7);c.fill();
+    c.fillStyle=rgb(col);c.beginPath();c.arc(x,y,sr,0,7);c.fill();
+  }
+  const mp=wrap(H-MR)/ML;
+  if(mp<=1){
+    const x=w*(.14+.72*mp),y=hy-Math.sin(Math.PI*mp)*arc*.8,r=w*.042,a=Math.min(1,.3+n);
+    const gl=c.createRadialGradient(x,y,r,x,y,r*5);gl.addColorStop(0,`rgba(225,228,255,${.2*a})`);gl.addColorStop(1,'rgba(225,228,255,0)');c.fillStyle=gl;c.beginPath();c.arc(x,y,r*5,0,7);c.fill();
+    const im=moonImg(r);c.globalAlpha=a;c.drawImage(im,x-im.width/2,y-im.height/2);c.globalAlpha=1;
+  }
+  const cc=mix(mix([255,255,255],s[2],.4),[34,40,70],n*.85),ca=.38+.28*(1-n);
+  for(const k of CL){
+    const x=(((k.x+T*k.v)%1.4)-.2)*w,y=k.y*hy,r=k.s*w;
+    c.fillStyle=rgb(cc,ca*k.a);c.beginPath();
+    for(const [dx,dy,rr] of PUFF){c.moveTo(x+dx*r+rr*r,y+dy*r);c.ellipse(x+dx*r,y+dy*r,rr*r,rr*r*.62,0,0,7)}
+    c.fill();
+  }
+  const u=w;c.fillStyle='#141312';
+  c.beginPath();c.moveTo(0,hy+u*.01);c.quadraticCurveTo(u*.3,hy-u*.055,u*.5,hy);c.lineTo(u,hy-u*.008);c.lineTo(u,h);c.lineTo(0,h);c.closePath();c.fill();
+  c.fillRect(u*.54,hy-u*.07,u*.24,u*.075);
+  c.beginPath();c.arc(u*.66,hy-u*.07,u*.085,Math.PI,0);c.fill();
+  c.fillRect(u*.657,hy-u*.195,u*.006,u*.045);
+  c.beginPath();c.arc(u*.66,hy-u*.198,u*.008,0,7);c.fill();
+  c.fillRect(u*.82,hy-u*.3,u*.028,u*.305);
+  c.fillRect(u*.81,hy-u*.22,u*.048,u*.012);
+  c.beginPath();c.moveTo(u*.818,hy-u*.3);c.lineTo(u*.834,hy-u*.365);c.lineTo(u*.85,hy-u*.3);c.fill();
+  const lit=Math.max(n,night(H-.6)*.6);
+  if(lit>0){c.fillStyle=`rgba(255,190,110,${.85*lit})`;for(const x of [.575,.615,.69,.73]){c.fillRect(u*x,hy-u*.045,u*.014,u*.03);c.beginPath();c.arc(u*x+u*.007,hy-u*.045,u*.007,Math.PI,0);c.fill()}c.fillRect(u*.829,hy-u*.27,u*.01,u*.025)}
+}
+
+function size(cv){const ro=new ResizeObserver(()=>{cv.width=Math.round(cv.clientWidth*dpr);cv.height=Math.round(cv.clientHeight*dpr)});ro.observe(cv)}
+const c1=$('c1'),c2=$('c2');size(c1);size(c2);
+
+$('pr').innerHTML=P.map((p,i)=>`<button type="button" data-i="${i}" aria-pressed="false"><span>${p.n}</span><small>${p.t}</small><i style="background:${p.sky}"></i></button>`).join('');
+const prB=[...$('pr').children];
+
+function sync(){
+  const i=cur(H),nx=P[(i+1)%5];let left=wrap(nx.h-H);
+  const t=fmt(H);$('clk1').textContent=t;$('clk2').textContent=t;$('ho').textContent=t;$('hr').value=wrap(H).toFixed(2);
+  $('ln').textContent=P[i].n;$('lt').textContent='حان وقت صلاة '+P[i].n;$('cd').textContent=dur(left);$('cdl').textContent='باقي حتى '+nx.n;
+  $('tn').textContent=P[i].n;$('tt').textContent=P[i].t+' · باقي '+dur(left)+' حتى '+nx.n;
+  prB.forEach((b,j)=>b.setAttribute('aria-pressed',j===i));
+  const L=$('list'),key=i+'';if(L.dataset.k!==key){L.dataset.k=key;
+    L.innerHTML=P.map((p,j)=>{const st=j<i?STATE[j]:j===i?'op':'fu',cls=j===i?'cur':j>i?'fu':'';
+      return `<li class="${cls}" data-i="${j}"><span class="nm">${p.n}${st==='mi'?'<small>فاتتني</small>':st==='qa'?'<small>قضاء</small>':''}</span><span class="tm">${p.t}</span><span class="c ${st}"></span></li>`}).join('')}
+}
+function go(target){
+  play=false;setPlay();
+  if(!motion){H=target;tw=null;sync();return}
+  let to=target;while(to<H)to+=24;if(to-H>14)to-=24;
+  tw={from:H,to,t0:performance.now(),d:Math.min(2600,900+110*Math.abs(to-H))};
+}
+function setPlay(){$('play').setAttribute('aria-pressed',play);$('play').textContent=play?'أوقف':'شغّل اليوم كله'}
+function setScr(v){scr=v;$('lock').classList.toggle('on',v==='lock');$('today').classList.toggle('on',v==='today');[...$('scr').children].forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===v))}
+function setMot(v){motion=v;[...$('mot').children].forEach(b=>b.setAttribute('aria-pressed',(b.dataset.v==='1')===v))}
+
+$('pr').addEventListener('click',e=>{const b=e.target.closest('button');if(b)go(P[+b.dataset.i].h)});
+$('list').addEventListener('click',e=>{const li=e.target.closest('li');if(li)go(P[+li.dataset.i].h)});
+$('hr').addEventListener('input',e=>{play=false;setPlay();tw=null;H=+e.target.value;sync()});
+$('play').addEventListener('click',()=>{play=!play;tw=null;setPlay()});
+$('scr').addEventListener('click',e=>{const b=e.target.closest('button');if(b)setScr(b.dataset.v)});
+$('mot').addEventListener('click',e=>{const b=e.target.closest('button');if(b)setMot(b.dataset.v==='1')});
+
+let last=performance.now();
+function frame(now){
+  const dt=Math.min(.05,(now-last)/1000);last=now;
+  if(motion)T+=dt;
+  if(play){H=wrap(H+dt*24/24);sync()}
+  else if(tw){let k=Math.min(1,(now-tw.t0)/tw.d);const e=k<.5?4*k*k*k:1-((-2*k+2)**3)/2;H=wrap(tw.from+(tw.to-tw.from)*e);if(k>=1)tw=null;sync()}
+  draw(scr==='lock'?c1:c2,scr==='lock'?.6:.86);
+  requestAnimationFrame(frame);
+}
+function start(d){
+  if(typeof d.H==='number')H=d.H;
+  setScr(d.scr==='today'?'today':'lock');
+  if(typeof d.motion==='boolean')setMot(d.motion);else setMot(motion);
+  sync();requestAnimationFrame(frame);
+}
+window.claude?.hot?.snapshot?.(()=>({H,scr,motion}));
+window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
+}
+</script>
+</body>
+</html>
