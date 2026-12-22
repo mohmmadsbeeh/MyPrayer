@@ -59,7 +59,7 @@ enum NotificationScheduler {
     static func notifyTimeEnded(_ s: Salah, day: String) {
         let c = checkInContent(s, day: day,
                                title: String(localized: "خرج وقت \(prayerName(s, day: day)) ولم تسجّلها"),
-                               body: String(localized: "اضغط لتسجيلها قضاءً أو «فاتتني»."))
+                               body: String(localized: "اضغط لتسجيلها: في وقتها، قضاءً، أو «فاتتني»."))
         UNUserNotificationCenter.current().add(
             UNNotificationRequest(identifier: timeEndedPrefix + "\(day).\(s.rawValue)", content: c, trigger: nil))
     }

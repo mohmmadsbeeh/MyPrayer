@@ -332,3 +332,74 @@ final class TimetableParserTests: XCTestCase {
         XCTAssertTrue(TimetableImporter.labelMatches("صلاة العشاء", keyword: "عشاء"))
     }
 }
+
+final class SkyClockTests: XCTestCase {
+    private func settings() -> AppSettings {
+        var s = AppSettings()
+        s.latitude = 30.0444
+        s.longitude = 31.2357
+        return s
+    }
+
+    private func days(_ date: Date, _ s: AppSettings) -> (SkyClock.Day, SkyClock.Day, SkyClock.Day) {
+        let cal = DayKey.calendar
+        let start = cal.startOfDay(for: date)
+        return (SkyClock.makeDay(cal.date(byAdding: .day, value: -1, to: start)!, settings: s),
+                SkyClock.makeDay(start, settings: s),
+                SkyClock.makeDay(cal.date(byAdding: .day, value: 1, to: start)!, settings: s))
+    }
+
+    func testAnchorsFollowRealTimes() throws {
+        let s = settings()
+        let date = DayKey.date("2026-06-21")!
+        let (y, d, t) = days(date, s)
+        let times = try XCTUnwrap(PrayerTimesService.times(on: date, settings: s))
+        func hour(_ at: Date) -> Double { SkyClock.hour(at: at, yesterday: y, today: d, tomorrow: t) }
+        XCTAssertEqual(hour(times.time(.dhuhr)), SkyClock.Hour.dhuhr, accuracy: 0.001)
+        XCTAssertEqual(hour(times.time(.maghrib)), SkyClock.Hour.maghrib, accuracy: 0.001)
+        XCTAssertEqual(hour(times.time(.isha)), SkyClock.Hour.isha, accuracy: 0.001)
+        // بعد منتصف الليل: بين عشاء الأمس وفجر اليوم
+        let night = hour(DayKey.calendar.startOfDay(for: date).addingTimeInterval(60))
+        XCTAssertGreaterThan(night, SkyClock.Hour.isha - 24)
+        XCTAssertLessThan(night, SkyClock.Hour.fajr)
+    }
+
+    func testHourIsMonotonicAcrossTheDay() {
+        let s = settings()
+        let date = DayKey.date("2026-12-21")!
+        let (y, d, t) = days(date, s)
+        var last = -Double.infinity
+        for m in stride(from: 0, to: 24 * 60, by: 10) {
+            let h = SkyClock.hour(at: date.addingTimeInterval(Double(m) * 60), yesterday: y, today: d, tomorrow: t)
+            XCTAssertGreaterThanOrEqual(h, last)
+            last = h
+        }
+    }
+
+    func testSunByDayMoonAndStarsByNight() throws {
+        let s = settings()
+        let date = DayKey.date("2026-03-20")!
+        let (y, d, t) = days(date, s)
+        let times = try XCTUnwrap(PrayerTimesService.times(on: date, settings: s))
+
+        let noon = SkyClock.state(at: times.time(.dhuhr), yesterday: y, today: d, tomorrow: t)
+        XCTAssertEqual(noon.night, 0)
+        XCTAssertNil(noon.moon)
+        XCTAssertEqual(try XCTUnwrap(noon.sun), 0.5, accuracy: 0.1)
+
+        let midnight = SkyClock.state(at: DayKey.calendar.startOfDay(for: date).addingTimeInterval(60),
+                                      yesterday: y, today: d, tomorrow: t)
+        XCTAssertEqual(midnight.night, 1)
+        XCTAssertEqual(midnight.lit, 1)
+        XCTAssertNotNil(midnight.moon)
+        XCTAssertLessThan(try XCTUnwrap(midnight.sun), 0)
+
+        let sunrise = SkyClock.state(at: times.sunrise, yesterday: y, today: d, tomorrow: t)
+        XCTAssertEqual(try XCTUnwrap(sunrise.sun), 0, accuracy: 0.0001)
+    }
+
+    func testFallbackWithoutLocation() {
+        let day = SkyClock.makeDay(DayKey.date("2026-01-01")!, settings: AppSettings())
+        XCTAssertEqual(day.anchors.count, 10)
+    }
+}

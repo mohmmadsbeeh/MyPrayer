@@ -9,24 +9,44 @@ struct TodayView: View {
     @State private var showLocation = false
     @State private var target: MarkTarget?
 
+    /// ارتفاع الأرض تحت نص الرأس
+    private static let skyGround: CGFloat = 26
+
     var body: some View {
         NavigationStack {
             // تحديث كل دقيقة يكفي: العدّ التنازلي يحدّث نفسه
-            TimelineView(.everyMinute) { ctx in
-                let now = ctx.date
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 0) {
-                        topBar
-                        if model.screenTimeRevoked { ScreenTimeRevokedBanner().padding(.top, 12) }
-                        TodayHeader(now: now)
-                        DayPrayers(dayOffset: $dayOffset, now: now, target: $target)
-                        links
+            GeometryReader { geo in
+                TimelineView(.everyMinute) { ctx in
+                    let now = ctx.date
+                    ScrollView {
+                        VStack(alignment: .leading, spacing: 0) {
+                            // الرأس فوق سماء الوقت الحالي، تمتد تحت شريط الحالة
+                            VStack(alignment: .leading, spacing: 0) {
+                                topBar
+                                TodayHeader(now: now)
+                            }
+                            .padding(.horizontal, 20)
+                            .padding(.top, geo.safeAreaInsets.top)
+                            .padding(.bottom, Self.skyGround)
+                            .foregroundStyle(.white)
+                            .shadow(color: .black.opacity(0.35), radius: 8, y: 1)
+                            .background {
+                                SkyView(ground: Self.skyGround, mirrored: true, mosqueScale: 0.62)
+                            }
+
+                            VStack(alignment: .leading, spacing: 0) {
+                                if model.screenTimeRevoked { ScreenTimeRevokedBanner().padding(.top, 12) }
+                                DayPrayers(dayOffset: $dayOffset, now: now, target: $target)
+                                links
+                            }
+                            .padding(.horizontal, 20)
+                        }
+                        .padding(.bottom, 24)
                     }
-                    .padding(.horizontal, 20)
-                    .padding(.bottom, 24)
+                    .scrollIndicators(.hidden)
+                    .ignoresSafeArea(edges: .top)
+                    .background(Theme.background.ignoresSafeArea())
                 }
-                .scrollIndicators(.hidden)
-                .background(Theme.background.ignoresSafeArea())
             }
             .toolbar(.hidden, for: .navigationBar)
             .sheet(isPresented: $showLocation) { CitySearchView() }
@@ -49,7 +69,7 @@ struct TodayView: View {
                     Image(systemName: "chevron.down").font(.caption2)
                 }
                 .font(.app(.footnote))
-                .foregroundStyle(Theme.paperMute)
+                .opacity(0.85)
                 .frame(minHeight: 44)
             }
             .buttonStyle(.plain)
@@ -104,15 +124,15 @@ private struct TodayHeader: View {
                     .accessibilityLabel(Text("السلسلة: \(model.streakRun.current) صلاة في وقتها"))
             }
             .font(.app(.footnote))
-            .foregroundStyle(Theme.paperMute)
+            .opacity(0.85)
             Text(Format.hijri(now, adjust: settings.hijriAdjust))
                 .font(.app(.footnote))
-                .foregroundStyle(Theme.paperMute)
+                .opacity(0.85)
 
             if let shown = current ?? next?.salah {
                 Text(current != nil ? "الصلاة الحالية" : "الصلاة القادمة")
                     .font(.app(.footnote))
-                    .foregroundStyle(Theme.paperMute)
+                    .opacity(0.85)
                     .padding(.top, 18)
                 Text(shown.name(on: now))
                     .font(.app(size: 40, .bold))
@@ -127,7 +147,7 @@ private struct TodayHeader: View {
                         Text("حتى \(next.salah.name(on: next.time))")
                     }
                     .font(.app(.subheadline))
-                    .foregroundStyle(Theme.paper.opacity(0.85))
+                    .opacity(0.92)
                 }
             }
         }

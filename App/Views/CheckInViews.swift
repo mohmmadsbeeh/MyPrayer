@@ -25,8 +25,13 @@ struct PrayerTimeScreen: View {
                 AdhkarCounter(done: close)
                     .transition(.opacity)
             } else {
+                // السماء كاملة: العنوان في السماء، والأزرار على الأرض تحت المسجد
+                SkyView(horizon: 0.6)
+                    .ignoresSafeArea()
+                    .transition(.opacity)
                 VStack(spacing: 0) {
-                    sky
+                    header
+                    Spacer(minLength: 0)
                     actions
                 }
                 .transition(.opacity)
@@ -48,30 +53,25 @@ struct PrayerTimeScreen: View {
         }
     }
 
-    // MARK: السماء والعنوان
+    // MARK: العنوان
 
-    private var sky: some View {
-        ZStack(alignment: .top) {
-            LinearGradient(colors: Theme.sky(lock.salah), startPoint: .top, endPoint: .bottom)
-                .ignoresSafeArea(edges: .top)
-            VStack(spacing: 6) {
-                Text(lock.isTest ? "تجربة القفل" : "مقفل بواسطة صلاتي")
-                    .font(.app(.footnote, .medium))
-                    .opacity(0.85)
-                Text(name)
-                    .font(.app(size: 46, .bold))
-                Text("حان وقت صلاة \(name)")
-                    .font(.app(.callout))
-                    .opacity(0.92)
-                countdown
-                    .padding(.top, 14)
-            }
-            .foregroundStyle(.white)
-            .shadow(color: .black.opacity(0.3), radius: 12, y: 1)
-            .padding(.top, 36)
-            .padding(.horizontal, 24)
+    private var header: some View {
+        VStack(spacing: 6) {
+            Text(lock.isTest ? "تجربة القفل" : "مقفل بواسطة صلاتي")
+                .font(.app(.footnote, .medium))
+                .opacity(0.85)
+            Text(name)
+                .font(.app(size: 46, .bold))
+            Text("حان وقت صلاة \(name)")
+                .font(.app(.callout))
+                .opacity(0.92)
+            countdown
+                .padding(.top, 14)
         }
-        .frame(maxHeight: .infinity)
+        .foregroundStyle(.white)
+        .shadow(color: .black.opacity(0.35), radius: 10, y: 1)
+        .padding(.top, 36)
+        .padding(.horizontal, 24)
         .accessibilityElement(children: .combine)
     }
 
@@ -321,9 +321,8 @@ struct CheckInSheet: View {
             }
             .padding(.bottom, 14)
 
-            if !target.isLate {
-                row("صلّيت في الوقت") { log(inMosque ? .mosque : .home) }
-            }
+            // حتى بعد خروج الوقت: ربما صلّيتها في وقتها ولم تسجّلها
+            row("صلّيت في الوقت") { log(inMosque ? .mosque : .home) }
             row("صلّيت قضاءً") { log(.late) }
             row("فاتتني", color: Theme.alarm) {
                 model.markMissed(target.salah, day: target.day)
@@ -331,20 +330,18 @@ struct CheckInSheet: View {
             }
 
             HStack {
-                if !target.isLate {
-                    Button { inMosque.toggle() } label: {
-                        Label("في المسجد", systemImage: inMosque ? "checkmark" : "building.columns")
-                            .font(.app(.footnote, .medium))
-                            .padding(.horizontal, 12)
-                            .frame(minHeight: 36)
-                            .background(inMosque ? Theme.mosqueGreen : .clear,
-                                        in: RoundedRectangle(cornerRadius: Theme.corner))
-                            .overlay(RoundedRectangle(cornerRadius: Theme.corner)
-                                .stroke(inMosque ? Theme.mosqueGreen : Theme.outline, lineWidth: 1))
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityAddTraits(inMosque ? .isSelected : [])
+                Button { inMosque.toggle() } label: {
+                    Label("في المسجد", systemImage: inMosque ? "checkmark" : "building.columns")
+                        .font(.app(.footnote, .medium))
+                        .padding(.horizontal, 12)
+                        .frame(minHeight: 36)
+                        .background(inMosque ? Theme.mosqueGreen : .clear,
+                                    in: RoundedRectangle(cornerRadius: Theme.corner))
+                        .overlay(RoundedRectangle(cornerRadius: Theme.corner)
+                            .stroke(inMosque ? Theme.mosqueGreen : Theme.outline, lineWidth: 1))
                 }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(inMosque ? .isSelected : [])
                 Spacer()
                 Button("إلغاء") { dismiss() }
                     .font(.app(.callout))
@@ -355,7 +352,7 @@ struct CheckInSheet: View {
         }
         .padding(20)
         .foregroundStyle(Theme.paper)
-        .presentationDetents([.height(target.isLate ? 260 : 320)])
+        .presentationDetents([.height(320)])
         .presentationBackground(Theme.charcoal)
         .presentationCornerRadius(12)
     }
