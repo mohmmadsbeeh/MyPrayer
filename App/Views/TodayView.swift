@@ -251,6 +251,7 @@ private struct PrayerLine: View {
     let isCurrent: Bool
     let showIqama: Bool
     @Binding var target: MarkTarget?
+    @State private var showAlert = false
 
     var body: some View {
         let t = day.time(salah)
@@ -327,31 +328,19 @@ private struct PrayerLine: View {
         }
     }
 
-    // زر تنبيه الأذان لهذه الصلاة
+    // زر السماعة: ورقة تنبيه هذه الصلاة (أذان / نغمة / صامت)
     private var alertButton: some View {
-        let notifying = model.settings.notificationsEnabled && model.settings.adhanNotify.contains(salah)
-        return Button(action: toggleAlert) {
-            Image(systemName: notifying ? "speaker.wave.2" : "speaker.slash")
+        let kind = model.settings.notificationsEnabled ? model.settings.alert(for: salah).kind : .silent
+        return Button { showAlert = true } label: {
+            Image(systemName: kind.symbol)
                 .font(.system(size: 15))
-                .foregroundStyle(notifying ? Theme.paper : Theme.paperMute)
+                .foregroundStyle(kind == .silent ? Theme.paperMute : Theme.paper)
                 .frame(width: 40, height: 44)
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(Text(notifying ? "إيقاف تنبيه \(salah.name)" : "تشغيل تنبيه \(salah.name)"))
-    }
-
-    private func toggleAlert() {
-        model.update { st in
-            if !st.notificationsEnabled {
-                st.notificationsEnabled = true
-                st.adhanNotify.insert(salah)
-            } else if st.adhanNotify.contains(salah) {
-                st.adhanNotify.remove(salah)
-            } else {
-                st.adhanNotify.insert(salah)
-            }
-        }
+        .accessibilityLabel(Text("تنبيه \(salah.name): \(kind.title)"))
+        .sheet(isPresented: $showAlert) { AlertSheet(salah: salah) }
     }
 }
 

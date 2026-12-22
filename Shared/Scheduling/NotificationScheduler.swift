@@ -10,6 +10,8 @@ enum NotificationScheduler {
     static let lockReturnID = "salati.lockreturn"
     static let shieldCheckInID = "salati.shieldcheckin"
     private static let timeEndedPrefix = "salati.timeended."
+    /// في userInfo لإشعار الأذان: معرّف الصوت لتشغيل الأذان كاملاً داخل التطبيق
+    static let adhanVoiceKey = "adhanVoice"
 
     static func requestPermission() async -> Bool {
         (try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge])) ?? false
@@ -79,19 +81,43 @@ enum NotificationScheduler {
         UNUserNotificationCenter.current().removeDeliveredNotifications(withIdentifiers: ids)
     }
 
+    enum Sound: Equatable {
+        /// نغمة iOS الافتراضية
+        case tone
+        /// إشعار بلا صوت
+        case silent
+        /// مقطع أذان من Library/Sounds
+        case clip(String)
+    }
+
     struct Planned: Equatable {
         let id: String
         let title: String
         let body: String
         let date: Date
-        let sound: String?
+        let sound: Sound
         let salah: Salah?
         let day: String?
         let actionable: Bool
+        /// صوت الأذان الكامل الذي يُشغَّل داخل التطبيق عند فتح الإشعار
+        var adhanVoice: String? = nil
+    }
+
+    /// صوت إشعار الأذان حسب تنبيه الصلاة؛ صوت خاص محذوف يرجع للصوت الافتراضي
+    static func sound(for alert: SalahAlert, salah: Salah, clipExists: (String) -> Bool) -> (Sound, String?) {
+        switch alert.kind {
+        case .tone: return (.tone, nil)
+        case .silent: return (.silent, nil)
+        case .adhan:
+            let builtin = AdhanVoice.builtins.contains { $0.id == alert.voice }
+            let id = builtin || clipExists(alert.voice) ? alert.voice : AdhanVoice.defaultID(for: salah)
+            return (.clip("\(id).caf"), id)
+        }
     }
 
     /// يبني قائمة الإشعارات (دالة نقية قابلة للاختبار). الحد الأقصى في iOS هو 64 إشعاراً معلّقاً.
-    static func plan(now: Date, settings: AppSettings, mosque: Mosque?, log: PrayerLog, days: Int = 6, limit: Int = 60) -> [Planned] {
+    static func plan(now: Date, settings: AppSettings, mosque: Mosque?, log: PrayerLog, days: Int = 6, limit: Int = 60,
+                     clipExists: (String) -> Bool = AdhanLibrary.clipExists) -> [Planned] {
         guard settings.notificationsEnabled, settings.hasLocation else { return [] }
         let cal = DayKey.calendar
         var out: [Planned] = []
@@ -103,25 +129,29 @@ enum NotificationScheduler {
             for s in Salah.allCases {
                 let adhan = day.time(s)
                 let name = s.name(on: adhan)
-                let sound = settings.adhanSound[s.rawValue].flatMap { $0.isEmpty ? nil : $0 }
+                let alert = settings.alert(for: s)
+                let (sound, voice) = Self.sound(for: alert, salah: s, clipExists: clipExists)
+                // تذكير ما قبل الأذان بنغمة، إلا إن كانت الصلاة صامتة
+                let reminder: Sound = alert.kind == .silent ? .silent : .tone
 
                 if settings.preAdhanMinutes > 0 {
                     let at = adhan.addingTimeInterval(TimeInterval(-settings.preAdhanMinutes * 60))
-                    if at > now, settings.adhanNotify.contains(s) {
+                    if at > now {
                         out.append(Planned(id: "\(prefix)pre.\(dayKey).\(s.rawValue)",
                                            title: String(localized: "صلاة \(name) بعد \(settings.preAdhanMinutes) دقيقة"),
                                            body: String(localized: "استعد للصلاة"),
-                                           date: at, sound: nil, salah: nil, day: nil, actionable: false))
+                                           date: at, sound: reminder, salah: nil, day: nil, actionable: false))
                     }
                 }
 
-                if adhan > now, settings.adhanNotify.contains(s) {
+                if adhan > now {
                     let locked = settings.lockEnabled && settings.lockedPrayers.contains(s)
                     out.append(Planned(id: "\(prefix)adhan.\(dayKey).\(s.rawValue)",
                                        title: String(localized: "حان وقت صلاة \(name)"),
                                        body: locked ? String(localized: "حيّ على الصلاة. ستُقفل التطبيقات المشتتة حتى تصلي.")
                                                     : String(localized: "حيّ على الصلاة، حيّ على الفلاح"),
-                                       date: adhan, sound: sound, salah: s, day: dayKey, actionable: true))
+                                       date: adhan, sound: sound, salah: s, day: dayKey, actionable: true,
+                                       adhanVoice: voice))
                 }
 
                 // منبّه الفجر المتكرر حتى تسجّل الصلاة
@@ -132,7 +162,8 @@ enum NotificationScheduler {
                             out.append(Planned(id: "\(prefix)fajrrep.\(dayKey).\(k)",
                                                title: String(localized: "الصلاة خير من النوم"),
                                                body: String(localized: "قم لصلاة الفجر، ثم اضغط «صلّيت» لإيقاف التنبيه."),
-                                               date: at, sound: sound, salah: .fajr, day: dayKey, actionable: true))
+                                               date: at, sound: sound == .silent ? .tone : sound,
+                                               salah: .fajr, day: dayKey, actionable: true))
                         }
                     }
                 }
@@ -144,7 +175,7 @@ enum NotificationScheduler {
                         out.append(Planned(id: "\(prefix)iqama.\(dayKey).\(s.rawValue)",
                                            title: String(localized: "الإقامة بعد \(settings.iqamaReminderMinutes) دقيقة"),
                                            body: String(localized: "صلاة \(name) في \(mosque.name)"),
-                                           date: at, sound: nil, salah: nil, day: nil, actionable: false))
+                                           date: at, sound: .tone, salah: nil, day: nil, actionable: false))
                     }
                 }
             }
@@ -164,11 +195,17 @@ enum NotificationScheduler {
                 let c = UNMutableNotificationContent()
                 c.title = p.title
                 c.body = p.body
-                c.sound = p.sound.map { UNNotificationSound(named: UNNotificationSoundName($0)) } ?? .default
+                switch p.sound {
+                case .tone: c.sound = .default
+                case .silent: c.sound = nil
+                case .clip(let file): c.sound = UNNotificationSound(named: UNNotificationSoundName(file))
+                }
                 c.interruptionLevel = .timeSensitive
                 if p.actionable, let s = p.salah, let day = p.day {
                     c.categoryIdentifier = prayedCategory
-                    c.userInfo = ["salah": s.rawValue, "day": day]
+                    var info: [String: Any] = ["salah": s.rawValue, "day": day]
+                    if let v = p.adhanVoice { info[adhanVoiceKey] = v }
+                    c.userInfo = info
                 }
                 let comps = cal.dateComponents([.calendar, .timeZone, .year, .month, .day, .hour, .minute], from: p.date)
                 center.add(UNNotificationRequest(identifier: p.id, content: c,

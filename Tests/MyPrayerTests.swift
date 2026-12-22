@@ -169,12 +169,47 @@ final class NotificationPlanTests: XCTestCase {
         XCTAssertEqual(Set(p.map(\.id)).count, p.count, "ids must be unique")
     }
 
-    func testDisabledPrayerIsSkipped() {
+    func testEachPrayerUsesItsOwnAlert() {
         var s = PrayerTimesTests.settings()
-        s.adhanNotify = [.fajr]
+        s.setAlert(SalahAlert(kind: .silent, voice: AdhanVoice.aqib.id), for: .dhuhr)
+        s.setAlert(SalahAlert(kind: .tone, voice: AdhanVoice.aqib.id), for: .asr)
+        s.setAlert(SalahAlert(kind: .adhan, voice: "adhan-gone"), for: .isha)
         let p = NotificationScheduler.plan(now: PrayerTimesTests.date(2026, 2, 1, 0, 0), settings: s,
-                                           mosque: nil, log: PrayerLog(), days: 2)
-        XCTAssertTrue(p.allSatisfy { $0.salah == nil || $0.salah == .fajr })
+                                           mosque: nil, log: PrayerLog(), days: 1, clipExists: { _ in false })
+        func adhan(_ x: Salah) -> NotificationScheduler.Planned? { p.first { $0.id.contains("adhan.") && $0.salah == x } }
+        XCTAssertEqual(adhan(.fajr)?.sound, .clip("builtin-malmo.caf"))
+        XCTAssertEqual(adhan(.fajr)?.adhanVoice, AdhanVoice.malmo.id)
+        XCTAssertEqual(adhan(.maghrib)?.sound, .clip("builtin-aqib.caf"))
+        // صامت: الإشعار يبقى بلا صوت، ولا أذان كامل
+        XCTAssertEqual(adhan(.dhuhr)?.sound, .silent)
+        XCTAssertNil(adhan(.dhuhr)?.adhanVoice)
+        XCTAssertEqual(adhan(.asr)?.sound, .tone)
+        // صوت خاص محذوف: يرجع للافتراضي
+        XCTAssertEqual(adhan(.isha)?.sound, .clip("builtin-aqib.caf"))
+    }
+
+    func testOldSettingsMigrateToAlerts() throws {
+        let json = #"{"latitude":41.0,"longitude":29.0,"adhanNotify":["fajr","asr"],"adhanSound":{"asr":"adhan-mine.caf"}}"#
+        let s = try JSONDecoder().decode(AppSettings.self, from: Data(json.utf8))
+        XCTAssertEqual(s.alert(for: .fajr), SalahAlert(kind: .adhan, voice: AdhanVoice.malmo.id))
+        XCTAssertEqual(s.alert(for: .asr), SalahAlert(kind: .adhan, voice: "adhan-mine"))
+        XCTAssertEqual(s.alert(for: .dhuhr), SalahAlert(kind: .silent, voice: AdhanVoice.aqib.id))
+        // بعد الحفظ تُقرأ التنبيهات كما هي
+        let again = try JSONDecoder().decode(AppSettings.self, from: JSONEncoder().encode(s))
+        XCTAssertEqual(again.alerts, s.alerts)
+    }
+
+    func testClipEndsInAPauseBefore29s() {
+        let rate = 1000.0
+        var s = [Float](repeating: 0, count: Int(40 * rate))
+        // صوت من 1 إلى 12 ث، وقفة، ثم من 12.6 إلى 27 ث، وقفة، ثم صوت حتى النهاية
+        for i in 0..<s.count {
+            let t = Double(i) / rate
+            if (1..<12).contains(t) || (12.6..<27).contains(t) || t >= 27.8 { s[i] = 0.5 }
+        }
+        let (start, end) = AdhanImporter.clipRange(Array(s.prefix(Int(29 * rate))), rate: rate)
+        XCTAssertEqual(Double(start) / rate, 0.9, accuracy: 0.11)
+        XCTAssertEqual(Double(end) / rate, 27.4, accuracy: 0.3)
     }
 
     func testFajrRepeatsStopWhenLogged() {
