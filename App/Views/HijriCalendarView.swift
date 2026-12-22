@@ -143,7 +143,7 @@ struct HijriCalendarView: View {
         }
         .frame(maxWidth: .infinity, minHeight: 40)
         .background(isToday ? Theme.brand.opacity(0.25) : (event != nil ? Theme.gold.opacity(0.2) : .clear),
-                    in: RoundedRectangle(cornerRadius: 8))
+                    in: RoundedRectangle(cornerRadius: Theme.corner))
         .overlay(alignment: .topTrailing) {
             if event != nil { Circle().fill(Theme.gold).frame(width: 5, height: 5).padding(3) }
         }

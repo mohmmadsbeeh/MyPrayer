@@ -27,10 +27,25 @@ final class SharedStore {
         static let decodeFailures = "decodeFailures.v1"
     }
 
+    /// آخر قيمة مفكوكة لكل مفتاح مع بياناتها الخام: لا نفك JSON من جديد إن لم تتغيّر البيانات
+    /// (الإضافات تكتب في نفس المكان، فالمقارنة بالبيانات الخام تكشف أي تغيير منها)
+    private var cache: [String: (data: Data, value: Any)] = [:]
+    private let cacheLock = NSLock()
+
     private func load<T: Decodable>(_ key: String) -> T? {
         guard let data = defaults.data(forKey: key) else { return nil }
+        cacheLock.lock()
+        if let hit = cache[key], hit.data == data, let value = hit.value as? T {
+            cacheLock.unlock()
+            return value
+        }
+        cacheLock.unlock()
         do {
-            return try decoder.decode(T.self, from: data)
+            let value = try decoder.decode(T.self, from: data)
+            cacheLock.lock()
+            cache[key] = (data, value)
+            cacheLock.unlock()
+            return value
         } catch {
             // احفظ البيانات الخام مرة واحدة حتى لا تضيع
             let backupKey = "\(key).corrupt"

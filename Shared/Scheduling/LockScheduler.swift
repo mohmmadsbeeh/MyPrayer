@@ -226,8 +226,13 @@ enum LockScheduler {
 
     /// تسجيل صلاة من أي مكان مع فك القفل
     static func markPrayed(_ s: Salah, day: String, at place: PrayedWhere) {
+        SharedStore.shared.updateLog { $0.mark(s, day: day, at: place) }
+        afterCheckIn(s, day: day)
+    }
+
+    /// ما يلي التسجيل (بعد حفظه): فك القفل، إيقاف منبّه الفجر، تحديث الأدوات
+    static func afterCheckIn(_ s: Salah, day: String) {
         let st = SharedStore.shared
-        st.updateLog { $0.mark(s, day: day, at: place) }
         if let lock = st.activeLock, (lock.salah == s && lock.day == day) || lock.isTest {
             clearLock()
         }

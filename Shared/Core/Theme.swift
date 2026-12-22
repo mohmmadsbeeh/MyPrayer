@@ -9,27 +9,28 @@ enum Theme {
     private static func color(_ hex: UInt32) -> Color { let c = rgb(hex); return Color(red: c.0, green: c.1, blue: c.2) }
     private static func ui(_ hex: UInt32) -> UIColor { let c = rgb(hex); return UIColor(red: c.0, green: c.1, blue: c.2, alpha: 1) }
 
-    // الخلفيات
-    static let background = color(0x121316)
-    static let card = color(0x1E2024)
-    static let cardAlt = color(0x1B1D21)
+    // الخلفيات (الشكل A: فحمي بلا بطاقات)
+    static let background = color(0x141312)
+    static let card = color(0x1B1A18)
+    static let cardAlt = color(0x141312)
 
-    // الأخضر المزرق
-    static let brand = color(0x289693)
-    static let brandDark = color(0x136866)
-    static let brandMid = color(0x1A7674)
-    static let row = color(0x183733)
-    static let rowButton = color(0x1E4541)
-    static let tabSelected = color(0x144A49)
+    // أخضر المسجد (لون مميز واحد)
+    static let brand = color(0x3F9A6E)
+    static let brandDark = color(0x2C6E4F)
+    static let brandMid = color(0x357F5D)
+    static let row = color(0x141312)
+    static let rowButton = color(0x1F1E1B)
+    static let tabSelected = color(0x1F1E1B)
 
     // التمييز
-    static let flame = color(0xF28C28)
-    static let gold = color(0xFDBF2D)
-    static let warningBg = color(0x362E15)
-    static let warningBorder = color(0x735704)
-    static let warningButton = color(0x5B3B28)
-    static let danger = color(0xF14438)
-    static let late = Color.purple
+    static let flame = color(0xC8402F)
+    static let gold = color(0xD9B26A)
+    static let warningBg = color(0x2A2216)
+    static let warningBorder = color(0x6B5530)
+    static let warningButton = color(0x5B4528)
+    static let danger = color(0xC8402F)
+    /// القضاء: نفس لون «في الوقت» فاتحاً
+    static let late = color(0xA8D5BC)
     static let deep = background
 
     // شاشة القفل
@@ -37,10 +38,10 @@ enum Theme {
     static let uiShieldButton = ui(0x4A918F)
     static let uiShieldText = ui(0xA9A9AB)
 
-    static let uiBackground = ui(0x121316)
-    static let uiCard = ui(0x1E2024)
-    static let uiBrand = ui(0x289693)
-    static let uiGold = ui(0xFDBF2D)
+    static let uiBackground = ui(0x141312)
+    static let uiCard = ui(0x1B1A18)
+    static let uiBrand = ui(0x3F9A6E)
+    static let uiGold = ui(0xD9B26A)
     static let uiDeep = uiBackground
 
     // الشكل الجديد: «جدول مسجد مطبوع»
@@ -66,12 +67,12 @@ enum Theme {
         }
     }
 
-    /// صف الصلاة الحالية
+    /// صف الصلاة الحالية (بلا تدرّج)
     static var activeRow: LinearGradient {
-        LinearGradient(colors: [color(0x16716C), color(0x23948D)], startPoint: .leading, endPoint: .trailing)
+        LinearGradient(colors: [row, row], startPoint: .leading, endPoint: .trailing)
     }
 
     static var headerGradient: LinearGradient {
-        LinearGradient(colors: [cardAlt, brandDark], startPoint: .topLeading, endPoint: .bottomTrailing)
+        LinearGradient(colors: [background, background], startPoint: .top, endPoint: .bottom)
     }
 }

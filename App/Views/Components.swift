@@ -22,8 +22,8 @@ struct HoldButton: View {
                 }
             }
             .background(color.opacity(0.08))
-            .clipShape(Capsule())
-            .contentShape(Capsule())
+            .clipShape(RoundedRectangle(cornerRadius: Theme.corner))
+            .contentShape(Rectangle())
             .onLongPressGesture(minimumDuration: seconds, pressing: { pressing in
                 if pressing {
                     withAnimation(.linear(duration: seconds)) { progress = 1 }
@@ -41,39 +41,31 @@ struct HoldButton: View {
     }
 }
 
+/// قسم بلا بطاقة: خط رفيع في الأعلى فقط (الشكل A)
 struct Card<Content: View>: View {
     @ViewBuilder var content: Content
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) { content }
-            .padding(16)
+            .padding(.vertical, 16)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Theme.card)
-            .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+            .overlay(alignment: .top) { Rectangle().fill(Theme.hairline).frame(height: 1) }
     }
 }
 
 extension View {
     /// خلفية داكنة موحّدة للقوائم والنماذج
     func themedList() -> some View {
-        scrollContentBackground(.hidden)
+        listStyle(.plain)
+            .scrollContentBackground(.hidden)
             .background(Theme.background)
-            .listSectionSpacing(18)
             .environment(\.defaultMinListRowHeight, 50)
     }
 
-    /// صفوف القوائم بلون البطاقات بدل الرمادي الافتراضي
+    /// صفوف بلا بطاقات: نفس لون الخلفية مع خط رفيع بينها
     func themedRows() -> some View {
-        listRowBackground(Theme.card)
-            .listRowSeparatorTint(.white.opacity(0.07))
-    }
-
-    /// إظهار/إخفاء تبويب مع الإبقاء على حالته
-    func tabPage(_ active: Bool) -> some View {
-        opacity(active ? 1 : 0)
-            .scaleEffect(active ? 1 : 0.985)
-            .allowsHitTesting(active)
-            .accessibilityHidden(!active)
+        listRowBackground(Theme.background)
+            .listRowSeparatorTint(Theme.hairline)
     }
 }
 
@@ -107,7 +99,7 @@ struct ScreenTimeRevokedBanner: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .foregroundStyle(.white)
         .background(Theme.warningBg)
-        .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).stroke(Theme.warningBorder, lineWidth: 1.5))
+        .clipShape(RoundedRectangle(cornerRadius: Theme.corner))
+        .overlay(RoundedRectangle(cornerRadius: Theme.corner).stroke(Theme.warningBorder, lineWidth: 1))
     }
 }

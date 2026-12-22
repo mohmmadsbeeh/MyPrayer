@@ -22,13 +22,14 @@ class ShieldActionExtension: ShieldActionDelegate {
     private func respond(_ action: ShieldAction, _ done: @escaping (ShieldActionResponse) -> Void) {
         switch action {
         case .primaryButtonPressed:
-            // احتياط: إشعار يفتح التطبيق إن لم يفتحه iOS مباشرة (يُمسح عند فتح التطبيق)
-            if let lock = SharedStore.shared.activeLock {
-                NotificationScheduler.notifyShieldCheckIn(lock.salah, day: lock.day)
-            }
             if #available(iOS 26.5, *) {
+                // يفتح صلاتي مباشرة (مجرَّب على الجهاز مع تفويض .individual)
                 done(.openParentalControlsApp)
             } else {
+                // قبل iOS 26.5: إشعار يفتح التطبيق على التسجيل
+                if let lock = SharedStore.shared.activeLock {
+                    NotificationScheduler.notifyShieldCheckIn(lock.salah, day: lock.day)
+                }
                 done(.close)
             }
 
