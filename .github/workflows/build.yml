@@ -15,6 +15,8 @@ jobs:
         run: brew install xcodegen
       - name: Generate Xcode project
         run: xcodegen generate
+      - name: Check extension points
+        run: scripts/check-extensions.sh Extensions
       - name: Build (simulator, unsigned)
         run: |
           set -o pipefail

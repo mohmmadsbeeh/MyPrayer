@@ -20,6 +20,10 @@ class ShieldActionExtension: ShieldActionDelegate {
     }
 
     private func respond(_ action: ShieldAction, _ done: @escaping (ShieldActionResponse) -> Void) {
+        // علامة تشخيص مؤقتة: تثبت في «سجل الأخطاء» أن أزرار الـ Shield تصل هنا
+        let which: String
+        if case .primaryButtonPressed = action { which = "primary" } else { which = "secondary" }
+        SharedStore.shared.recordError("Shield button: \(which)")
         switch action {
         case .primaryButtonPressed:
             // «تسجيل الصلاة»: تسجيل (أو إنهاء التجربة) ثم فك القفل

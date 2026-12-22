@@ -21,7 +21,7 @@ settings:
     DEVELOPMENT_TEAM: ""
     CODE_SIGN_STYLE: Automatic
     MARKETING_VERSION: "1.0.0"
-    CURRENT_PROJECT_VERSION: "1"
+    CURRENT_PROJECT_VERSION: "2"
     TARGETED_DEVICE_FAMILY: "1"
     # غيّره إن كان مستخدماً في حسابك (يجب أن يبدأ بـ group.)
     APP_GROUP_ID: group.com.myprayer.shared
@@ -115,7 +115,7 @@ targets:
         CFBundleDisplayName: صلاتي - شاشة القفل
         AppGroupID: $(APP_GROUP_ID)
         NSExtension:
-          NSExtensionPointIdentifier: com.apple.ManagedConfiguration.shield-configuration-service
+          NSExtensionPointIdentifier: com.apple.ManagedSettingsUI.shield-configuration-service
           NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).ShieldConfigurationExtension
     entitlements:
       path: Extensions/ShieldConfig/ShieldConfig.entitlements
@@ -142,7 +142,7 @@ targets:
         CFBundleDisplayName: صلاتي - أزرار القفل
         AppGroupID: $(APP_GROUP_ID)
         NSExtension:
-          NSExtensionPointIdentifier: com.apple.ManagedConfiguration.shield-action-service
+          NSExtensionPointIdentifier: com.apple.ManagedSettings.shield-action-service
           NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).ShieldActionExtension
     entitlements:
       path: Extensions/ShieldAction/ShieldAction.entitlements
