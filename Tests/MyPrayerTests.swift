@@ -438,3 +438,31 @@ final class SkyClockTests: XCTestCase {
         XCTAssertEqual(day.anchors.count, 10)
     }
 }
+
+final class LiveActivityStateTests: XCTestCase {
+    func testCurrentPrayerUntilLoggedThenNext() throws {
+        let s = PrayerTimesTests.settings()
+        let day = try XCTUnwrap(PrayerTimesService.times(on: PrayerTimesTests.date(2026, 2, 1), settings: s))
+        let now = day.time(.asr).addingTimeInterval(10 * 60)
+        let key = DayKey.of(now)
+
+        let open = try XCTUnwrap(LiveActivityController.state(now: now, settings: s, lock: nil, log: PrayerLog()))
+        XCTAssertEqual(open.salah, .asr)
+        XCTAssertTrue(open.canCheckIn)
+        XCTAssertEqual(open.target, day.time(.maghrib))
+        XCTAssertEqual(open.day, key)
+
+        var log = PrayerLog()
+        log.mark(.asr, day: key, at: .home)
+        let done = try XCTUnwrap(LiveActivityController.state(now: now, settings: s, lock: nil, log: log))
+        XCTAssertEqual(done.salah, .maghrib)
+        XCTAssertFalse(done.canCheckIn)
+    }
+
+    func testOldStateDecodes() throws {
+        let json = #"{"salahRaw":"asr","title":"العصر","time":0,"locked":false}"#
+        let st = try JSONDecoder().decode(PrayerActivityAttributes.ContentState.self, from: Data(json.utf8))
+        XCTAssertEqual(st.salah, .asr)
+        XCTAssertEqual(try JSONDecoder().decode(PrayerActivityAttributes.self, from: Data("{}".utf8)).version, 1)
+    }
+}

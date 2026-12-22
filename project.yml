@@ -20,8 +20,8 @@ settings:
     # ضع هنا Team ID الخاص بحساب Apple Developer
     DEVELOPMENT_TEAM: ""
     CODE_SIGN_STYLE: Automatic
-    MARKETING_VERSION: "1.0.0"
-    CURRENT_PROJECT_VERSION: "3"
+    MARKETING_VERSION: "1.1.0"
+    CURRENT_PROJECT_VERSION: "4"
     TARGETED_DEVICE_FAMILY: "1"
     # غيّره إن كان مستخدماً في حسابك (يجب أن يبدأ بـ group.)
     APP_GROUP_ID: group.com.myprayer.shared
@@ -163,6 +163,8 @@ targets:
       - Shared/Activity
       - Shared/Intents
       - path: Resources
+      - path: App/Fonts
+        excludes: ["*.txt"]
     dependencies:
       - package: Adhan
     settings:
@@ -174,6 +176,11 @@ targets:
         CFBundleDisplayName: أوقات الصلاة
         CFBundleDevelopmentRegion: ar
         AppGroupID: $(APP_GROUP_ID)
+        UIAppFonts:
+          - IBMPlexSansArabic-Regular.ttf
+          - IBMPlexSansArabic-Medium.ttf
+          - IBMPlexSansArabic-SemiBold.ttf
+          - IBMPlexSansArabic-Bold.ttf
         NSExtension:
           NSExtensionPointIdentifier: com.apple.widgetkit-extension
     entitlements:

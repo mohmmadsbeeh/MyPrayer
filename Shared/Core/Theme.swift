@@ -67,6 +67,31 @@ enum Theme {
         }
     }
 
+    /// خلفية شاشة الحجب: لون واحد من سماء الصلاة
+    static func uiShield(_ s: Salah) -> UIColor {
+        switch s {
+        case .fajr: return ui(0x3E4C8A)
+        case .dhuhr: return ui(0x4F8FBF)
+        case .asr: return ui(0xB8892F)
+        case .maghrib: return ui(0xB9532E)
+        case .isha: return ui(0x1D2747)
+        }
+    }
+
+    static let uiPaper = ui(0xECE6DA)
+    static let uiCharcoal = ui(0x141312)
+
+    /// لون الصلاة على خلفية سوداء (نقطة الجزيرة الديناميكية وخط النشاط الحي)
+    static func accent(_ s: Salah) -> Color {
+        switch s {
+        case .fajr: return color(0xE58E62)
+        case .dhuhr: return color(0x6FB2E8)
+        case .asr: return color(0xEFD8A8)
+        case .maghrib: return color(0xF07A45)
+        case .isha: return color(0x8D9AD6)
+        }
+    }
+
     /// صف الصلاة الحالية (بلا تدرّج)
     static var activeRow: LinearGradient {
         LinearGradient(colors: [row, row], startPoint: .leading, endPoint: .trailing)

@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 /// لون بقيم 0...1
 struct SkyRGB: Equatable {
@@ -29,6 +30,64 @@ struct SkyState: Equatable {
     var moon: Double?
     /// إضاءة نوافذ المسجد
     var lit: Double
+}
+
+/// ألوان السماء على مقياس 24 ساعة (نفس إطارات النموذج)
+enum SkyPalette {
+    static func wrap(_ h: Double) -> Double { ((h.truncatingRemainder(dividingBy: 24)) + 24).truncatingRemainder(dividingBy: 24) }
+
+    /// 1 ليلاً، 0 نهاراً، وتدرّج بين المغرب والعشاء وبين الفجر والشروق
+    static func night(_ hour: Double) -> Double {
+        let h = wrap(hour)
+        if h >= 20.4 || h <= 4.4 { return 1 }
+        if h > 19, h < 20.4 { return (h - 19) / 1.4 }
+        if h > 4.4, h < 5.9 { return 1 - (h - 4.4) / 1.5 }
+        return 0
+    }
+
+    /// إطارات اللون: [ساعة، أعلى، وسط، أفق]
+    static let keys: [(Double, UInt32, UInt32, UInt32)] = [
+        (0, 0x050816, 0x0A1030, 0x161C3C),
+        (4.6, 0x0A1230, 0x1F2A5A, 0x463C6C),
+        (5.5, 0x1C2C5E, 0x6B5B8E, 0xE58E62),
+        (6.5, 0x3D6AA8, 0x9FB6D6, 0xF6C08A),
+        (9, 0x3F84C6, 0x86BCE6, 0xCFE6F5),
+        (13, 0x2C7CC8, 0x6FB2E8, 0xBFE0F6),
+        (15.8, 0x3A7FBE, 0x8DBFE2, 0xEFD8A8),
+        (17.8, 0x3D5F9A, 0xC08A7A, 0xF3A55C),
+        (18.8, 0x2A2F66, 0xA24F6A, 0xF07A45),
+        (19.6, 0x141A44, 0x3C2F63, 0x7A4060),
+        (20.5, 0x070C24, 0x0F1638, 0x1C2448),
+        (24, 0x050816, 0x0A1030, 0x161C3C),
+    ]
+
+    static func colors(_ hour: Double) -> [SkyRGB] {
+        let h = wrap(hour)
+        var i = 0
+        while i < keys.count - 2, keys[i + 1].0 < h { i += 1 }
+        let a = keys[i], b = keys[i + 1]
+        var t = (h - a.0) / (b.0 - a.0)
+        t = t * t * (3 - 2 * t)
+        return [SkyRGB(a.1).mix(SkyRGB(b.1), t), SkyRGB(a.2).mix(SkyRGB(b.2), t), SkyRGB(a.3).mix(SkyRGB(b.3), t)]
+    }
+}
+
+extension SkyState {
+    /// سماء نموذجية لكل صلاة (حين لا تتوفر الأوقات، مثل شاشة الحجب)
+    static func preset(for s: Salah) -> SkyState {
+        let p: (hour: Double, sun: Double?, moon: Double?)
+        switch s {
+        case .fajr: p = (5.2, nil, 0.92)
+        case .dhuhr: p = (13, 0.55, nil)
+        case .asr: p = (15.8, 0.78, nil)
+        case .maghrib: p = (18.7, 1.0, nil)
+        case .isha: p = (20.6, nil, 0.25)
+        }
+        let (hour, sun, moon) = (p.hour, p.sun, p.moon)
+        let c = SkyPalette.colors(hour), n = SkyPalette.night(hour)
+        return SkyState(top: c[0], mid: c[1], horizon: c[2], night: n, sun: sun, moon: moon,
+                        lit: max(n, SkyPalette.night(hour - 0.6) * 0.6))
+    }
 }
 
 /// يرسم السماء والأرض والمسجد. يعمل في التطبيق والأدوات (Canvas).
@@ -68,7 +127,8 @@ enum SkyPainter {
     /// - mirrored: المسجد يساراً بدل اليمين
     /// - mosqueScale: حجم المسجد نسبة لعرض الرسم
     static func draw(_ ctx: inout GraphicsContext, size: CGSize, state s: SkyState,
-                     horizonY hy: Double, time t: Double, mirrored: Bool = false, mosqueScale: Double = 1) {
+                     horizonY hy: Double, time t: Double, mirrored: Bool = false, mosqueScale: Double = 1,
+                     mosqueX: Double? = nil, starSize: Double = 1) {
         let w = Double(size.width), h = Double(size.height)
         guard w > 0, h > 0 else { return }
         let n = s.night, arc = hy * 0.88
@@ -84,7 +144,7 @@ enum SkyPainter {
         if n > 0 {
             for st in field.stars {
                 let a = n * st.b * (0.6 + 0.4 * sin(t * st.f + st.p))
-                ctx.fill(circle(st.x * w, st.y * hy * 0.92, st.r),
+                ctx.fill(circle(st.x * w, st.y * hy * 0.92, st.r * starSize),
                          with: .color(Color(red: 1, green: 250 / 255, blue: 235 / 255, opacity: a)))
             }
         }
@@ -150,9 +210,9 @@ enum SkyPainter {
         hill.closeSubpath()
         g.fill(hill, with: .color(ground))
 
-        // وحدات المسجد: مثبّت على الحافة اليمنى بحجم m
+        // وحدات المسجد بحجم m: مثبّت على الحافة اليمنى، أو مركزه عند mosqueX
         let m = w * mosqueScale
-        func X(_ u: Double) -> Double { w - (1 - u) * m }
+        func X(_ u: Double) -> Double { mosqueX.map { $0 + (u - 0.7) * m } ?? (w - (1 - u) * m) }
         func rect(_ u: Double, _ top: Double, _ wd: Double, _ ht: Double) -> Path {
             Path(CGRect(x: X(u), y: hy - top * m, width: wd * m, height: ht * m))
         }
@@ -180,5 +240,35 @@ enum SkyPainter {
             windows.addPath(rect(0.829, 0.27, 0.01, 0.025))
             g.fill(windows, with: .color(lamp.color(0.85 * s.lit)))
         }
+    }
+}
+
+/// صورة سماء مربّعة بزوايا مدوّرة (مكان الأيقونة في شاشة الحجب)
+enum SkyImage {
+    struct Tile: View {
+        let state: SkyState
+        let side: CGFloat
+
+        var body: some View {
+            Canvas { ctx, size in
+                SkyPainter.draw(&ctx, size: size, state: state, horizonY: Double(size.height) * 0.8, time: 0,
+                                mosqueScale: 0.95, mosqueX: Double(size.width) * 0.5, starSize: 1.4)
+            }
+            .frame(width: side, height: side)
+            .clipShape(RoundedRectangle(cornerRadius: side * 0.225, style: .continuous))
+        }
+    }
+
+    /// يُرسم على الخيط الرئيسي؛ يعيد nil إن تعذّر
+    static func render(_ state: SkyState, side: CGFloat = 180, scale: CGFloat = 2) -> UIImage? {
+        let make: () -> UIImage? = {
+            MainActor.assumeIsolated {
+                let r = ImageRenderer(content: Tile(state: state, side: side))
+                r.scale = scale
+                r.isOpaque = false
+                return r.uiImage
+            }
+        }
+        return Thread.isMainThread ? make() : DispatchQueue.main.sync(execute: make)
     }
 }
