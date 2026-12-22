@@ -53,6 +53,8 @@ targets:
         CFBundleDevelopmentRegion: ar
         CFBundleLocalizations: [ar, en, tr]
         AppGroupID: $(APP_GROUP_ID)
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         NSSupportsLiveActivities: true
         BGTaskSchedulerPermittedIdentifiers: [com.myprayer.app.refresh]
         UIBackgroundModes: [fetch]
@@ -93,6 +95,8 @@ targets:
       properties:
         CFBundleDisplayName: صلاتي - المراقبة
         AppGroupID: $(APP_GROUP_ID)
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         NSExtension:
           NSExtensionPointIdentifier: com.apple.deviceactivity.monitor-extension
           NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).ActivityMonitorExtension
@@ -117,6 +121,8 @@ targets:
       properties:
         CFBundleDisplayName: صلاتي - شاشة القفل
         AppGroupID: $(APP_GROUP_ID)
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         NSExtension:
           NSExtensionPointIdentifier: com.apple.ManagedSettingsUI.shield-configuration-service
           NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).ShieldConfigurationExtension
@@ -144,6 +150,8 @@ targets:
       properties:
         CFBundleDisplayName: صلاتي - أزرار القفل
         AppGroupID: $(APP_GROUP_ID)
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         NSExtension:
           NSExtensionPointIdentifier: com.apple.ManagedSettings.shield-action-service
           NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).ShieldActionExtension
@@ -176,6 +184,8 @@ targets:
         CFBundleDisplayName: أوقات الصلاة
         CFBundleDevelopmentRegion: ar
         AppGroupID: $(APP_GROUP_ID)
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         UIAppFonts:
           - IBMPlexSansArabic-Regular.ttf
           - IBMPlexSansArabic-Medium.ttf
