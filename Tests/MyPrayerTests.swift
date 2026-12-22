@@ -71,10 +71,46 @@ final class LockSchedulerTests: XCTestCase {
     func testWindowsRespectSelectionAndMinimumLength() {
         var s = PrayerTimesTests.settings()
         s.lockedPrayers = [.fajr, .isha]
-        s.autoUnlockMinutes = 5
         let w = LockScheduler.windows(on: PrayerTimesTests.date(2026, 4, 2), settings: s, mosque: nil)
         XCTAssertEqual(w.map(\.salah), [.fajr, .isha])
         for x in w { XCTAssertGreaterThanOrEqual(x.end.timeIntervalSince(x.start), 15 * 60) }
+    }
+
+    /// القفل يبقى حتى خروج وقت الصلاة: الفجر حتى الشروق، والعشاء حتى فجر الغد
+    func testWindowEndsWhenPrayerTimeEnds() throws {
+        let s = PrayerTimesTests.settings()
+        let d = PrayerTimesTests.date(2026, 4, 2)
+        let day = try XCTUnwrap(PrayerTimesService.times(on: d, settings: s))
+        let next = try XCTUnwrap(PrayerTimesService.times(on: PrayerTimesTests.date(2026, 4, 3), settings: s))
+        let w = Dictionary(uniqueKeysWithValues: LockScheduler.windows(on: d, settings: s, mosque: nil).map { ($0.salah, $0) })
+        XCTAssertEqual(w[.fajr]?.end, day.sunrise)
+        XCTAssertEqual(w[.dhuhr]?.end, day.time(.asr))
+        XCTAssertEqual(w[.asr]?.end, day.time(.maghrib))
+        XCTAssertEqual(w[.maghrib]?.end, day.time(.isha))
+        XCTAssertEqual(w[.isha]?.end, next.time(.fajr))
+    }
+
+    func testNoWindowWhenStartIsTooCloseToEnd() {
+        var s = PrayerTimesTests.settings()
+        s.lockedPrayers = [.maghrib]
+        // تأخير أطول من وقت المغرب كله تقريباً
+        s.lockDelayMinutes = 600
+        XCTAssertTrue(LockScheduler.windows(on: PrayerTimesTests.date(2026, 4, 2), settings: s, mosque: nil).isEmpty)
+    }
+
+    func testSnoozePlan() {
+        let now = PrayerTimesTests.date(2026, 4, 2, 16, 0)
+        // ينتهي الوقت بعد ساعة: يعود القفل بعد 10 دقائق، ونافذة المهلة حتى خروج الوقت
+        let end = now.addingTimeInterval(3600)
+        let p = LockScheduler.snoozePlan(now: now, minutes: 10, prayerEnd: end)
+        XCTAssertEqual(p?.resume, now.addingTimeInterval(600))
+        XCTAssertEqual(p?.activityEnd, end)
+        // يبقى من الوقت 5 دقائق بعد العودة: النافذة تمتد 15 دقيقة (شرط Screen Time)
+        let close = now.addingTimeInterval(15 * 60)
+        let q = LockScheduler.snoozePlan(now: now, minutes: 10, prayerEnd: close)
+        XCTAssertEqual(q?.activityEnd, now.addingTimeInterval(25 * 60))
+        // يخرج الوقت قبل انتهاء المهلة: لا يعود القفل
+        XCTAssertNil(LockScheduler.snoozePlan(now: now, minutes: 15, prayerEnd: now.addingTimeInterval(10 * 60)))
     }
 
     func testDelayAndIqamaTrigger() throws {
@@ -105,13 +141,21 @@ final class LockSchedulerTests: XCTestCase {
 
     func testCurrentWindow() throws {
         var s = PrayerTimesTests.settings()
-        s.autoUnlockMinutes = 30
+        s.lockedPrayers = [.asr]
         let d = PrayerTimesTests.date(2026, 4, 2)
         let day = try XCTUnwrap(PrayerTimesService.times(on: d, settings: s))
-        let inside = day.time(.asr).addingTimeInterval(10 * 60)
+        let inside = day.time(.maghrib).addingTimeInterval(-5 * 60)
         XCTAssertEqual(LockScheduler.currentWindow(now: inside, settings: s, mosque: nil)?.salah, .asr)
-        let outside = day.time(.asr).addingTimeInterval(45 * 60)
+        let outside = day.time(.maghrib).addingTimeInterval(60)
         XCTAssertNil(LockScheduler.currentWindow(now: outside, settings: s, mosque: nil))
+    }
+
+    func testOldActiveLockDecodes() throws {
+        let json = #"{"salah":"asr","day":"2026-04-02","since":0}"#
+        let lock = try JSONDecoder().decode(ActiveLock.self, from: Data(json.utf8))
+        XCTAssertEqual(lock.salah, .asr)
+        XCTAssertFalse(lock.isTest)
+        XCTAssertNil(lock.snoozedUntil)
     }
 }
 

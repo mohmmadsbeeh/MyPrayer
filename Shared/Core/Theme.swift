@@ -43,6 +43,29 @@ enum Theme {
     static let uiGold = ui(0xFDBF2D)
     static let uiDeep = uiBackground
 
+    // الشكل الجديد: «جدول مسجد مطبوع»
+    static let charcoal = color(0x141312)
+    static let paper = color(0xECE6DA)
+    static let paperMute = color(0x9B958B)
+    static let hairline = color(0x2D2A27)
+    static let outline = color(0x4A4640)
+    static let mosqueGreen = color(0x3F9A6E)
+    static let mosqueGreenLight = color(0xA8D5BC)
+    static let alarm = color(0xC8402F)
+    /// زوايا شبه حادة
+    static let corner: CGFloat = 3
+
+    /// لون السماء وقت كل صلاة (من الأعلى إلى الأفق)
+    static func sky(_ s: Salah) -> [Color] {
+        switch s {
+        case .fajr: return [color(0x1C2C5E), color(0x6B5B8E), color(0xE58E62)]
+        case .dhuhr: return [color(0x2C7CC8), color(0x6FB2E8), color(0xBFE0F6)]
+        case .asr: return [color(0x3A7FBE), color(0x8DBFE2), color(0xEFD8A8)]
+        case .maghrib: return [color(0x2A2F66), color(0xA24F6A), color(0xF07A45)]
+        case .isha: return [color(0x070C24), color(0x0F1638), color(0x1C2448)]
+        }
+    }
+
     /// صف الصلاة الحالية
     static var activeRow: LinearGradient {
         LinearGradient(colors: [color(0x16716C), color(0x23948D)], startPoint: .leading, endPoint: .trailing)

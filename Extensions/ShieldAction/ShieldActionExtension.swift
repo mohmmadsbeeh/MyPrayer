@@ -1,8 +1,8 @@
 import ManagedSettings
 import UserNotifications
 
-/// أزرار شاشة القفل: «تسجيل الصلاة» يفك القفل من هنا، و«إغلاق» يغلق التطبيق المقفل
-/// (الفك الطارئ متاح من داخل تطبيق صلاتي)
+/// أزرار شاشة الحجب: «صلّيت» يفتح صلاتي على نافذة التسجيل (لا يرفع القفل بنفسه)،
+/// و«إلغاء» يعيدك إلى الشاشة الرئيسية.
 class ShieldActionExtension: ShieldActionDelegate {
     override func handle(action: ShieldAction, for application: ApplicationToken,
                          completionHandler: @escaping (ShieldActionResponse) -> Void) {
@@ -20,25 +20,19 @@ class ShieldActionExtension: ShieldActionDelegate {
     }
 
     private func respond(_ action: ShieldAction, _ done: @escaping (ShieldActionResponse) -> Void) {
-        // علامة تشخيص مؤقتة: تثبت في «سجل الأخطاء» أن أزرار الـ Shield تصل هنا
-        let which: String
-        if case .primaryButtonPressed = action { which = "primary" } else { which = "secondary" }
-        SharedStore.shared.recordError("Shield button: \(which)")
         switch action {
         case .primaryButtonPressed:
-            // «تسجيل الصلاة»: تسجيل (أو إنهاء التجربة) ثم فك القفل
-            if let lock = SharedStore.shared.activeLock, !lock.isTest {
-                LockScheduler.markPrayed(lock.salah, day: lock.day,
-                                         at: LockScheduler.quickPlace(lock.salah, day: lock.day))
-                NotificationScheduler.reschedule()
-            } else {
-                LockScheduler.clearLock()
+            // احتياط: إشعار يفتح التطبيق إن لم يفتحه iOS مباشرة (يُمسح عند فتح التطبيق)
+            if let lock = SharedStore.shared.activeLock {
+                NotificationScheduler.notifyShieldCheckIn(lock.salah, day: lock.day)
             }
-            // .none يُبقي المستخدم داخل التطبيق الذي أراد فتحه بعد إزالة القفل
-            done(.none)
+            if #available(iOS 26.5, *) {
+                done(.openParentalControlsApp)
+            } else {
+                done(.close)
+            }
 
         case .secondaryButtonPressed:
-            // «إغلاق»: يغلق التطبيق المقفل
             done(.close)
 
         @unknown default:

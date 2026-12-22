@@ -4,8 +4,12 @@ import UserNotifications
 enum NotificationScheduler {
     private static let prefix = "prayer."
     static let prayedCategory = "PRAYER_ADHAN"
-    static let actionMosque = "PRAYED_MOSQUE"
-    static let actionHome = "PRAYED_HOME"
+    /// «صلّيت» على الإشعار يفتح نافذة التسجيل داخل التطبيق
+    static let actionPrayed = "PRAYED_OPEN"
+    /// إشعارات لا تُمسح عند إعادة جدولة الأذان
+    static let lockReturnID = "salati.lockreturn"
+    static let shieldCheckInID = "salati.shieldcheckin"
+    private static let timeEndedPrefix = "salati.timeended."
 
     static func requestPermission() async -> Bool {
         (try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge])) ?? false
@@ -15,12 +19,64 @@ enum NotificationScheduler {
         await UNUserNotificationCenter.current().notificationSettings().authorizationStatus
     }
 
-    /// أزرار «صلّيت» على إشعار الأذان
+    /// زر «صلّيت» على الإشعار: يفتح التطبيق على نافذة التسجيل
     static func registerCategories() {
-        let mosque = UNNotificationAction(identifier: actionMosque, title: String(localized: "صلّيت في المسجد"))
-        let home = UNNotificationAction(identifier: actionHome, title: String(localized: "صلّيت"))
-        let cat = UNNotificationCategory(identifier: prayedCategory, actions: [home, mosque], intentIdentifiers: [])
+        let prayed = UNNotificationAction(identifier: actionPrayed, title: String(localized: "صلّيت"), options: [.foreground])
+        let cat = UNNotificationCategory(identifier: prayedCategory, actions: [prayed], intentIdentifiers: [])
         UNUserNotificationCenter.current().setNotificationCategories([cat])
+    }
+
+    private static func checkInContent(_ s: Salah, day: String, title: String, body: String) -> UNMutableNotificationContent {
+        let c = UNMutableNotificationContent()
+        c.title = title
+        c.body = body
+        c.sound = .default
+        c.interruptionLevel = .timeSensitive
+        c.categoryIdentifier = prayedCategory
+        c.userInfo = ["salah": s.rawValue, "day": day]
+        return c
+    }
+
+    private static func prayerName(_ s: Salah, day: String) -> String { s.name(on: DayKey.date(day) ?? Date()) }
+
+    /// عودة القفل بعد «ذكّرني لاحقاً»
+    static func scheduleLockReturn(_ s: Salah, day: String, at date: Date) {
+        let c = checkInContent(s, day: day,
+                               title: String(localized: "رجع القفل · حان وقت صلاة \(prayerName(s, day: day))"),
+                               body: String(localized: "صلِّ ثم اضغط «صلّيت» لتُفتح التطبيقات."))
+        let comps = DayKey.calendar.dateComponents([.calendar, .timeZone, .year, .month, .day, .hour, .minute, .second], from: date)
+        let center = UNUserNotificationCenter.current()
+        center.removePendingNotificationRequests(withIdentifiers: [lockReturnID])
+        center.add(UNNotificationRequest(identifier: lockReturnID, content: c,
+                                         trigger: UNCalendarNotificationTrigger(dateMatching: comps, repeats: false)))
+    }
+
+    static func cancelLockReturn() {
+        UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: [lockReturnID])
+    }
+
+    /// خرج وقت الصلاة ولم تُسجَّل
+    static func notifyTimeEnded(_ s: Salah, day: String) {
+        let c = checkInContent(s, day: day,
+                               title: String(localized: "خرج وقت \(prayerName(s, day: day)) ولم تسجّلها"),
+                               body: String(localized: "اضغط لتسجيلها قضاءً أو «فاتتني»."))
+        UNUserNotificationCenter.current().add(
+            UNNotificationRequest(identifier: timeEndedPrefix + "\(day).\(s.rawValue)", content: c, trigger: nil))
+    }
+
+    /// احتياط لزر «صلّيت» على شاشة الحجب: إشعار يفتح التطبيق على التسجيل
+    static func notifyShieldCheckIn(_ s: Salah, day: String) {
+        let c = checkInContent(s, day: day,
+                               title: String(localized: "سجّل صلاة \(prayerName(s, day: day))"),
+                               body: String(localized: "اضغط هنا لفتح صلاتي وتسجيل صلاتك."))
+        c.sound = nil
+        UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: shieldCheckInID, content: c, trigger: nil))
+    }
+
+    /// يمسح إشعارات التسجيل المعروضة لصلاة سُجّلت
+    static func clearDelivered(_ s: Salah, day: String) {
+        let ids = [shieldCheckInID, lockReturnID, timeEndedPrefix + "\(day).\(s.rawValue)", "\(prefix)adhan.\(day).\(s.rawValue)"]
+        UNUserNotificationCenter.current().removeDeliveredNotifications(withIdentifiers: ids)
     }
 
     struct Planned: Equatable {

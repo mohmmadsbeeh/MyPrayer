@@ -141,8 +141,8 @@ struct AppSettings: Codable, Equatable {
     var lockEnabled: Bool = false
     var lockTrigger: LockTrigger = .adhan
     var lockDelayMinutes: Int = 0
-    /// 0 = يبقى القفل حتى تسجّل الصلاة
-    var autoUnlockMinutes: Int = 60
+    /// مدة «ذكّرني لاحقاً» بالدقائق (5 أو 10 أو 15)
+    var snoozeMinutes: Int = 10
     var lockedPrayers: Set<Salah> = Set(Salah.allCases)
     /// أقصى عدد للفك الطارئ في اليوم (0 = بلا حد)
     var emergencyDailyLimit: Int = 3
@@ -179,7 +179,7 @@ struct AppSettings: Codable, Equatable {
         lockEnabled = v(.lockEnabled, d.lockEnabled)
         lockTrigger = v(.lockTrigger, d.lockTrigger)
         lockDelayMinutes = v(.lockDelayMinutes, d.lockDelayMinutes)
-        autoUnlockMinutes = v(.autoUnlockMinutes, d.autoUnlockMinutes)
+        snoozeMinutes = v(.snoozeMinutes, d.snoozeMinutes)
         lockedPrayers = v(.lockedPrayers, d.lockedPrayers)
         emergencyDailyLimit = v(.emergencyDailyLimit, d.emergencyDailyLimit)
         onboarded = v(.onboarded, d.onboarded)
@@ -309,6 +309,30 @@ struct ActiveLock: Codable, Equatable {
     var day: String
     var since: Date
     var isTest: Bool = false
+    /// «ذكّرني لاحقاً»: التطبيقات مفتوحة حتى هذا الوقت ثم يعود القفل
+    var snoozedUntil: Date?
+
+    init(salah: Salah, day: String, since: Date, isTest: Bool = false, snoozedUntil: Date? = nil) {
+        self.salah = salah
+        self.day = day
+        self.since = since
+        self.isTest = isTest
+        self.snoozedUntil = snoozedUntil
+    }
+
+    private enum CodingKeys: String, CodingKey { case salah, day, since, isTest, snoozedUntil }
+
+    // القفل المحفوظ من إصدار سابق لا يحوي الحقول الجديدة
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        salah = try c.decode(Salah.self, forKey: .salah)
+        day = try c.decode(String.self, forKey: .day)
+        since = try c.decode(Date.self, forKey: .since)
+        isTest = (try? c.decode(Bool.self, forKey: .isTest)) ?? false
+        snoozedUntil = try? c.decode(Date.self, forKey: .snoozedUntil)
+    }
+
+    var isSnoozed: Bool { snoozedUntil != nil }
 }
 
 /// مفتاح اليوم بالتقويم الميلادي دائماً (حتى لو كان تقويم الجهاز هجرياً)

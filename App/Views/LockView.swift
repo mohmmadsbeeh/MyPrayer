@@ -7,19 +7,10 @@ struct LockView: View {
     @State private var showPicker = false
     @State private var pickerSelection = FamilyActivitySelection()
 
-    private let unlockOptions = [15, 30, 45, 60, 90, 120, 0]
-
     var body: some View {
         NavigationStack {
             Form {
             Group {
-                if let lock = model.activeLock {
-                    Section {
-                        ActiveLockBanner(lock: lock)
-                            .listRowInsets(EdgeInsets())
-                    }
-                }
-
                 if model.screenTimeRevoked {
                     Section { ScreenTimeRevokedBanner().listRowInsets(EdgeInsets()) }
                 }
@@ -57,7 +48,7 @@ struct LockView: View {
                         }
                     }
 
-                    Section("متى يبدأ القفل؟") {
+                    Section {
                         Picker("البداية", selection: model.binding(\.lockTrigger)) {
                             ForEach(LockTrigger.allCases) { t in
                                 Text(t.name).tag(t)
@@ -66,11 +57,18 @@ struct LockView: View {
                         .disabled(model.mosque == nil)
                         Stepper("بعد \(model.settings.lockDelayMinutes) دقيقة",
                                 value: model.binding(\.lockDelayMinutes), in: 0...30, step: 5)
-                        Picker("يُفك تلقائياً بعد", selection: model.binding(\.autoUnlockMinutes)) {
-                            ForEach(unlockOptions, id: \.self) { m in
-                                Text(m == 0 ? "لا يُفك حتى أصلي" : "\(m) دقيقة").tag(m)
-                            }
+                    } header: {
+                        Text("متى يبدأ القفل؟")
+                    } footer: {
+                        Text("يبقى القفل حتى تسجّل صلاتك أو يخرج وقتها: الفجر حتى الشروق، والعشاء حتى الفجر.")
+                    }
+
+                    Section {
+                        Picker("ذكّرني لاحقاً بعد", selection: model.binding(\.snoozeMinutes)) {
+                            ForEach([5, 10, 15], id: \.self) { m in Text("\(m) دقائق").tag(m) }
                         }
+                    } footer: {
+                        Text("«ذكّرني لاحقاً» يفتح التطبيقات لهذه المدة ثم يعود القفل إن لم تسجّل صلاتك.")
                     }
 
                     Section("الصلوات التي تُقفل عندها") {
@@ -90,7 +88,7 @@ struct LockView: View {
                                 HStack {
                                     Text(w.salah.name(on: w.start))
                                     Spacer()
-                                    Text("\(Format.time(w.start)) ← \(model.settings.autoUnlockMinutes == 0 ? "حتى تصلي" : Format.time(w.end))")
+                                    Text("\(Format.time(w.start)) ← \(Format.time(w.end))")
                                         .foregroundStyle(.secondary)
                                         .font(.app(.footnote))
                                 }
@@ -113,7 +111,7 @@ struct LockView: View {
                         Button("جرّب القفل الآن") { model.testLock() }
                             .disabled(!model.hasSelection || model.activeLock != nil)
                     } footer: {
-                        Text("يقفل التطبيقات الآن للتجربة؛ اضغط «صلّيت» لإنهائه. لا يُحسب من الفك الطارئ.")
+                        Text("يقفل التطبيقات الآن للتجربة؛ اضغط «صلّيت» داخل صلاتي لإنهائه. لا يُحسب من الفك الطارئ.")
                     }
                 }
             }

@@ -3,7 +3,7 @@ import ManagedSettingsUI
 import UIKit
 
 /// الشاشة التي تظهر عند فتح تطبيق مقفل: أيقونة صلاتي، العنوان، ثم زرّا
-/// «تسجيل الصلاة» و«إغلاق».
+/// «صلّيت» و«إلغاء».
 class ShieldConfigurationExtension: ShieldConfigurationDataSource {
     override func configuration(shielding application: Application) -> ShieldConfiguration { make() }
 
@@ -16,29 +16,25 @@ class ShieldConfigurationExtension: ShieldConfigurationDataSource {
     private func make() -> ShieldConfiguration {
         let lock = SharedStore.shared.activeLock
 
-        let reason: String
+        let subtitle: String
         if let lock, !lock.isTest {
-            let date = DayKey.date(lock.day) ?? Date()
-            reason = String(localized: "حان وقت صلاة \(lock.salah.name(on: date))")
+            let name = lock.salah.name(on: DayKey.date(lock.day) ?? Date())
+            subtitle = String(localized: "حان وقت صلاة \(name). صلِّ ثم سجّل صلاتك لتُفتح التطبيقات.")
         } else if lock?.isTest == true {
-            reason = String(localized: "تجربة القفل")
+            subtitle = String(localized: "تجربة القفل. اضغط «صلّيت» لإنهائها من داخل صلاتي.")
         } else {
-            reason = String(localized: "حان وقت الصلاة")
+            subtitle = String(localized: "حان وقت الصلاة. صلِّ ثم سجّل صلاتك لتُفتح التطبيقات.")
         }
-        let hint = String(localized: "سجّل صلاتك من هنا أو من تطبيق صلاتي لفتح التطبيق")
-
-        // علامة تشخيص مؤقتة: تثبت في «سجل الأخطاء» أن iOS شغّل الإضافة
-        SharedStore.shared.recordError("Shield shown: \(lock.map { "\($0.salah.rawValue)\($0.isTest ? " (test)" : "")" } ?? "no active lock")")
 
         return ShieldConfiguration(
             backgroundBlurStyle: nil,
             backgroundColor: Theme.uiShield,
             icon: UIImage(named: "ShieldIcon"),
-            title: .init(text: String(localized: "التطبيق مقفل بواسطة صلاتي"), color: .white),
-            subtitle: .init(text: "\n\(reason)\n\n\(hint)", color: Theme.uiShieldText),
-            primaryButtonLabel: .init(text: String(localized: "تسجيل الصلاة"), color: .white),
+            title: .init(text: String(localized: "مقفل بواسطة صلاتي"), color: .white),
+            subtitle: .init(text: subtitle, color: Theme.uiShieldText),
+            primaryButtonLabel: .init(text: String(localized: "صلّيت"), color: .white),
             primaryButtonBackgroundColor: Theme.uiShieldButton,
-            secondaryButtonLabel: .init(text: String(localized: "إغلاق"), color: .white)
+            secondaryButtonLabel: .init(text: String(localized: "إلغاء"), color: .white)
         )
     }
 }
