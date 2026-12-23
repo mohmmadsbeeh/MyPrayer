@@ -50,7 +50,7 @@ final class SnapshotTests: XCTestCase {
         // CI يلتقط الشاشة الحقيقية (drawHierarchy لا يرسم شريط التنقل)؛ وإلا نرسمها هنا
         let want = folder.appendingPathComponent("\(name).want")
         try Data().write(to: want)
-        for _ in 0..<40 where FileManager.default.fileExists(atPath: want.path) { try await Task.sleep(for: .milliseconds(250)) }
+        for _ in 0..<160 where FileManager.default.fileExists(atPath: want.path) { try await Task.sleep(for: .milliseconds(250)) }
         if !FileManager.default.fileExists(atPath: want.path) { window.isHidden = true; return }
         try? FileManager.default.removeItem(at: want)
         let image = UIGraphicsImageRenderer(bounds: window.bounds).image { _ in
@@ -70,6 +70,8 @@ final class SnapshotTests: XCTestCase {
         try await shoot(AlertSheet(salah: .fajr).background(Theme.card), "6-alert")
         try await shoot(CheckInSheet(target: MarkTarget(salah: .asr, day: DayKey.of(Date()), isLate: false))
             .background(Theme.card), "7-checkin")
+        try await shoot(Pushed { SettingsView() }, "8-pushed-settings")
+        try await shoot(Pushed { QiblaView() }, "9-pushed-qibla")
     }
 
     /// رأس الشاشة وشريط الأداة وصورة الحجب في كل صلاة
@@ -87,6 +89,18 @@ final class SnapshotTests: XCTestCase {
             r.scale = 2
             try save(r.uiImage, "scene-\(s.rawValue)")
             try save(SkyImage.render(.preset(for: s)), "shield-\(s.rawValue)")
+        }
+    }
+}
+
+/// شاشة داخلية كما تظهر بعد الدخول إليها (زر الرجوع والعنوان)
+private struct Pushed<Content: View>: View {
+    @ViewBuilder var content: Content
+    @State private var path = [1]
+
+    var body: some View {
+        NavigationStack(path: $path) {
+            Theme.background.rootTitle("الإعدادات").navigationDestination(for: Int.self) { _ in content }
         }
     }
 }

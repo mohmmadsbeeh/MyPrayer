@@ -216,7 +216,7 @@ enum SkyPainter {
             land.scaleBy(x: -1, y: 1)
         }
         drawLand(&land, w: w, h: h, base: hy, u: u, s: s, t: t, tree: tree)
-        drawLife(&ctx, w: w, base: hy, u: u, s: s, t: t, flip: flip)
+        drawLife(&ctx, w: w, base: hy, u: u, s: s, t: t, flip: flip, lower: text == .center ? 0.2 : 0)
 
         // تذوب الأرض في خلفية التطبيق
         let from = hy + 0.04 * u, to = min(h, hy + 0.2 * u)
@@ -288,7 +288,7 @@ enum SkyPainter {
 
         // القمر (هلال)، بعيداً عن الشجرة
         if let mp = s.moon, mp >= 0, mp <= 1 {
-            let x = text == .side ? w * ((flip ? 0.42 : 0.40) + 0.16 * mp) : across(mp), y = rise - sin(.pi * mp) * arc * 0.85, r = u * 0.055
+            let x = text == .side ? w * ((flip ? 0.50 : 0.40) + 0.10 * mp) : across(mp), y = rise - sin(.pi * mp) * arc * 0.85, r = u * 0.055
             let a = min(1, 0.3 + n)
             let glow = SkyRGB(225 / 255, 228 / 255, 1)
             ctx.fill(circle(x, y, r * 5),
@@ -304,7 +304,7 @@ enum SkyPainter {
 
         // الغيوم
         let cc = SkyRGB(1, 1, 1).mix(s.horizon, 0.4).mix(SkyRGB(34 / 255, 40 / 255, 70 / 255), n * 0.85)
-        let ca = 0.34 + 0.2 * (1 - n)
+        let ca = (0.34 + 0.2 * (1 - n)) * (text == .center ? 0.4 : 1)
         for k in clouds {
             let x = ((k.x + t * k.v).truncatingRemainder(dividingBy: 1.4) - 0.2) * w
             let y = k.y * hy, r = k.s * u * 1.1
@@ -442,13 +442,13 @@ enum SkyPainter {
     // MARK: طيور نهاراً، ويراعات ليلاً
 
     private static func drawLife(_ g: inout GraphicsContext, w: Double, base: Double, u: Double,
-                                 s: SkyState, t: Double, flip: Bool) {
+                                 s: SkyState, t: Double, flip: Bool, lower: Double) {
         let n = s.night
         if n < 0.6 {
             var birds = Path()
             for (bx, by, size, p) in [(0.44, 0.40, 1.0, 0.0), (0.52, 0.44, 0.8, 1.7), (0.38, 0.47, 0.65, 3.0)] {
                 let x = ((flip ? 1 - bx : bx) + sin(t * 0.12 + p) * 0.03) * w
-                let y = (by + sin(t * 0.3 + p) * 0.012) * base
+                let y = (by + lower + sin(t * 0.3 + p) * 0.012) * base
                 let q = size * u * 0.034, f = sin(t * 4 + p) * 0.35 + 0.25
                 let bend = q * 0.42 * f + q * 0.12
                 birds.move(to: CGPoint(x: x - q, y: y - q * f))

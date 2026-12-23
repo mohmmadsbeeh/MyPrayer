@@ -85,7 +85,7 @@ struct StatsView: View {
                 .padding(16)
             }
             .background(Theme.background)
-            .navigationTitle("الإحصائيات")
+            .rootTitle("الإحصائيات")
         }
     }
 

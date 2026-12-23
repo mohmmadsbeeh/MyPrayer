@@ -54,6 +54,21 @@ struct Card<Content: View>: View {
 }
 
 extension View {
+    /// عنوان تبويب كبير ثابت في الأعلى (شريط النظام يترك مكانه فارغاً على iOS 26)
+    func rootTitle(_ title: LocalizedStringKey) -> some View {
+        toolbar(.hidden, for: .navigationBar)
+            .safeAreaInset(edge: .top, spacing: 0) {
+                Text(title)
+                    .font(.app(size: 30, .bold))
+                    .foregroundStyle(Theme.paper)
+                    .accessibilityAddTraits(.isHeader)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, 20)
+                    .padding(.vertical, 8)
+                    .background(Theme.background.ignoresSafeArea(edges: .top))
+            }
+    }
+
     /// خلفية داكنة موحّدة للقوائم والنماذج
     func themedList() -> some View {
         listStyle(.insetGrouped)

@@ -321,7 +321,7 @@ struct SettingsHome: View {
                 .themedRows()
             }
             .themedList()
-            .navigationTitle("الإعدادات")
+            .rootTitle("الإعدادات")
         }
     }
 
