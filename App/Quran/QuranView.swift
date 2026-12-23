@@ -92,7 +92,7 @@ struct QuranView: View {
         }
         if let p = hits.page {
             Button { model.openQuran(page: p) } label: {
-                rowLabel(badge: nil, icon: "book.pages", title: Text("صفحة \(p)"),
+                rowLabel(badge: nil, icon: "book.pages", title: Text("صفحة \(Format.number(p))"),
                          detail: Text(verbatim: quran.sura(of: quran.ayahs(onPage: p).lowerBound).name), page: nil)
             }
             .buttonStyle(PressableStyle())
@@ -125,7 +125,7 @@ struct QuranView: View {
                 .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 2) {
                     Text("ورد اليوم").font(.app(size: 19, .semibold))
-                    Text(state.isDone(today) ? "اكتمل، تقبّل الله" : "قرأت \(read) من \(state.goal)")
+                    Text(state.isDone(today) ? "اكتمل، تقبّل الله" : "قرأت \(Format.number(read)) من \(Format.number(state.goal))")
                         .font(.app(.callout)).foregroundStyle(Theme.paperMute)
                 }
                 .accessibilityElement(children: .combine)
@@ -141,7 +141,7 @@ struct QuranView: View {
             Button { model.openWird() } label: {
                 HStack {
                     Image(systemName: "book.fill").font(.system(size: 15))
-                    Text(state.page == nil ? "ابدأ القراءة" : "اقرأ من صفحة \(start)")
+                    Text(state.page == nil ? "ابدأ القراءة" : "اقرأ من صفحة \(Format.number(start))")
                     Text(verbatim: "· " + quran.sura(of: quran.ayahs(onPage: start).lowerBound).name).opacity(0.85)
                 }
                 .lineLimit(1)
@@ -154,7 +154,7 @@ struct QuranView: View {
                 HStack {
                     Text("الختمة \(done.formatted(.percent.precision(.fractionLength(0)).locale(Format.locale)))")
                     Spacer()
-                    if state.khatmas > 0 { Text("ختمات: \(state.khatmas)") } else { Text("باقي \(Counted.pages(QuranState.pages - (state.wirdPage ?? 1) + 1))") }
+                    if state.khatmas > 0 { Text("ختمات: \(Format.number(state.khatmas))") } else { Text("باقي \(Counted.pages(QuranState.pages - (state.wirdPage ?? 1) + 1))") }
                 }
                 .font(.app(.caption)).foregroundStyle(Theme.paperMute)
             }
@@ -200,7 +200,7 @@ struct QuranView: View {
         let a = quran.juz[i]
         return Button { model.openQuran(page: quran.page(of: a), ayah: a) } label: {
             rowLabel(badge: i + 1, icon: nil, title: Text(verbatim: quran.opening(a)).font(.custom("AmiriQuran-Regular", size: 20)),
-                     detail: Text("الجزء \(i + 1) · \(quran.reference(a))"), page: quran.page(of: a))
+                     detail: Text("الجزء \(Format.number(i + 1)) · \(quran.reference(a))"), page: quran.page(of: a))
         }
         .buttonStyle(PressableStyle())
     }
@@ -232,7 +232,7 @@ struct QuranView: View {
                 HStack {
                     Text(verbatim: quran.reference(a)).foregroundStyle(Theme.azure)
                     Spacer()
-                    Text("صفحة \(quran.page(of: a))").foregroundStyle(Theme.paperMute)
+                    Text("صفحة \(Format.number(quran.page(of: a)))").foregroundStyle(Theme.paperMute)
                 }
                 .font(.app(.footnote, .medium))
             }
@@ -368,7 +368,7 @@ struct WirdSheet: View {
                         .accessibilityAddTraits(on ? .isSelected : [])
                     }
                 }
-                Text("٢٠ صفحة = جزء كامل.").font(.app(.footnote)).foregroundStyle(Theme.paperMute)
+                Text("\(Format.number(20)) صفحة = جزء كامل.").font(.app(.footnote)).foregroundStyle(Theme.paperMute)
                 VStack(spacing: 0) {
                     Toggle("تذكير", isOn: Binding(get: { state.reminder != nil }, set: { on in model.updateQuran { $0.reminder = on ? 21 * 60 : nil } }))
                         .tint(Theme.brandDark)
@@ -410,10 +410,10 @@ struct WirdSheet: View {
 private enum Counted {
     private static func isFew(_ n: Int) -> Bool { (3...10).contains(n % 100) }
 
-    static func ayahs(_ n: Int) -> String { isFew(n) ? String(localized: "\(n) آيات") : String(localized: "\(n) آية") }
-    static func pages(_ n: Int) -> String { isFew(n) ? String(localized: "\(n) صفحات") : String(localized: "\(n) صفحة") }
+    static func ayahs(_ n: Int) -> String { isFew(n) ? String(localized: "\(Format.number(n)) آيات") : String(localized: "\(Format.number(n)) آية") }
+    static func pages(_ n: Int) -> String { isFew(n) ? String(localized: "\(Format.number(n)) صفحات") : String(localized: "\(Format.number(n)) صفحة") }
     static func days(_ n: Int) -> String {
-        if isFew(n) { return String(localized: "\(n) أيام") }
-        return n % 100 > 10 ? String(localized: "\(n) يوماً") : String(localized: "\(n) يوم")
+        if isFew(n) { return String(localized: "\(Format.number(n)) أيام") }
+        return n % 100 > 10 ? String(localized: "\(Format.number(n)) يوماً") : String(localized: "\(Format.number(n)) يوم")
     }
 }

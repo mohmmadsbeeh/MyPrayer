@@ -37,8 +37,7 @@ final class SnapshotTests: XCTestCase {
         try XCTUnwrap(image?.pngData()).write(to: folder.appendingPathComponent("\(name).png"))
     }
 
-    private func shoot<V: View>(_ view: V, _ name: String, wait: Double = 2.5,
-                                before: ((UIWindow) -> Void)? = nil) async throws {
+    private func shoot<V: View>(_ view: V, _ name: String, wait: Double = 2.5) async throws {
         let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
         let window = UIWindow(windowScene: scene)
         window.overrideUserInterfaceStyle = .dark
@@ -53,10 +52,6 @@ final class SnapshotTests: XCTestCase {
                 .tint(Theme.brand))
         window.makeKeyAndVisible()
         try await Task.sleep(for: .seconds(wait))
-        if let before {
-            before(window)
-            try await Task.sleep(for: .milliseconds(400))
-        }
         // CI يلتقط الشاشة الحقيقية (drawHierarchy لا يرسم شريط التنقل)؛ وإلا نرسمها هنا
         let want = folder.appendingPathComponent("\(name).want")
         try Data().write(to: want)
@@ -140,12 +135,42 @@ final class SnapshotTests: XCTestCase {
         try await shoot(QuranReader(target: ReaderTarget(page: 1)), "q5-page1")
         try await shoot(QuranReader(target: ReaderTarget(page: 42, ayah: 261)), "q6-page42")
         try await shoot(QuranReader(target: ReaderTarget(page: 604)), "q7-page604")
-        try await shoot(QuranReader(target: ReaderTarget(page: 77)), "q8-swipe", wait: 2.5) { window in
-            // نصف سحبة نحو الصفحة التي على اليسار
-            guard let pager = Self.find(UIScrollView.self, in: window, where: { !($0 is UITextView) && $0.bounds.width > 300 && $0.contentSize.width > $0.bounds.width })
-            else { return }
-            pager.setContentOffset(CGPoint(x: pager.contentOffset.x - pager.bounds.width / 2, y: 0), animated: false)
+        // تلاوة من الإنترنت: القفز إلى آية في آخر الملف ثم التقدّم آية آية
+        let player = QuranPlayer.shared
+        var report: [String] = []
+        for r in Reciter.allCases {
+            let from = Quran.shared.suras[111].start
+            player.play(from: from + 1, reciter: r)
+            try await shoot(QuranReader(target: ReaderTarget(page: 604)), "q8-play-\(r.rawValue)", wait: 5)
+            report.append("\(r): \(player.ayah.map { $0 - from + 1 } ?? 0) playing \(player.isPlaying) loading \(player.isLoading) \(player.error ?? "")")
+            let far = Quran.shared.suras[55].start + 80
+            player.play(from: far, reciter: r)
+            for _ in 0..<5 {
+                try await Task.sleep(for: .seconds(3))
+                report.append("  far: \(player.ayah.map { $0 - far } ?? 0) loading \(player.isLoading) \(player.position)")
+            }
+            player.stop()
         }
+        try report.joined(separator: "\n").write(to: folder.appendingPathComponent("player.txt"), atomically: true, encoding: .utf8)
+    }
+
+    /// الصفحة التالية تدخل من اليسار وواجهة الجهاز عربية
+    func testNextPageComesFromTheLeft() async throws {
+        let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let window = UIWindow(windowScene: scene)
+        let state = PagerState()
+        window.rootViewController = UIHostingController(rootView: PagerHost(state: state).environment(\.layoutDirection, .rightToLeft))
+        window.makeKeyAndVisible()
+        defer { window.isHidden = true }
+        try await Task.sleep(for: .seconds(1))
+        XCTAssertEqual(UIApplication.shared.userInterfaceLayoutDirection, .rightToLeft)
+        let old = try XCTUnwrap(Self.find(UITextView.self, in: window) { _ in true })
+        state.page = 78
+        try await Task.sleep(for: .milliseconds(60))
+        let new = try XCTUnwrap(Self.find(UITextView.self, in: window) { $0 !== old && $0.text != old.text })
+        XCTAssertLessThan(new.convert(CGPoint.zero, to: nil).x, old.convert(CGPoint.zero, to: nil).x)
+        try await Task.sleep(for: .seconds(1))
+        XCTAssertEqual(state.page, 78)
     }
 
     private static func find<T: UIView>(_ type: T.Type, in v: UIView, where ok: (T) -> Bool) -> T? {
@@ -182,5 +207,15 @@ private struct Pushed<Content: View>: View {
         NavigationStack(path: $path) {
             Theme.background.rootTitle("الإعدادات").navigationDestination(for: Int.self) { _ in content }
         }
+    }
+}
+
+@Observable
+private final class PagerState { var page = 77 }
+
+private struct PagerHost: View {
+    @Bindable var state: PagerState
+    var body: some View {
+        QuranPager(page: $state.page, style: PageStyle()) { _ in }.environment(\.layoutDirection, .leftToRight)
     }
 }

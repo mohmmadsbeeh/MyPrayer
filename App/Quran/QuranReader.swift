@@ -92,7 +92,7 @@ struct QuranReader: View {
             Spacer(minLength: 0)
             VStack(spacing: 0) {
                 Text("سورة \(quran.sura(of: first).name)").font(.app(size: 18, .semibold))
-                Text("الجزء \(quran.juz(of: first)) · الحزب \(quran.hizb(of: first))")
+                Text("الجزء \(Format.number(quran.juz(of: first))) · الحزب \(Format.number(quran.hizb(of: first)))")
                     .font(.app(.caption)).foregroundStyle(Theme.paperMute)
             }
             .lineLimit(1)
@@ -135,7 +135,7 @@ struct QuranReader: View {
             HStack(spacing: 5) {
                 let done = state.isDone(today)
                 Image(systemName: done ? "checkmark.circle.fill" : "book.fill").font(.system(size: 12))
-                Text("\(state.readCount(today)) من \(state.goal)").monospacedDigit()
+                Text("\(Format.number(state.readCount(today))) من \(Format.number(state.goal))").monospacedDigit()
             }
             .font(.app(.caption, .medium))
             .foregroundStyle(state.isDone(today) ? Theme.mint : Theme.paperMute)
@@ -213,7 +213,7 @@ struct QuranReader: View {
                 player.play(from: i, reciter: reciter)
                 selected = nil
             }
-            action(marked ? "bookmark.fill" : "bookmark", marked ? "بلا علامة" : "علامة", tint: marked ? Theme.alarm : Theme.mint) {
+            action(marked ? "bookmark.fill" : "bookmark", marked ? "إزالة" : "علامة", tint: marked ? Theme.alarm : Theme.mint) {
                 model.updateQuran { $0.toggleBookmark(i) }
             }
             action(copied ? "checkmark" : "doc.on.doc", copied ? "نُسخت" : "نسخ") {

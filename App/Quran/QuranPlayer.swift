@@ -23,6 +23,9 @@ final class QuranPlayer {
     @ObservationIgnored private var statusObserver: NSKeyValueObservation?
     @ObservationIgnored private var remoteReady = false
 
+    /// الثانية الحالية داخل ملف السورة
+    var position: Double { player.currentTime().seconds }
+
     private var timings: AyahTimings { AyahTimings.of(reciter) }
 
     private init() {
@@ -214,7 +217,7 @@ final class QuranPlayer {
             MPMediaItemPropertyTitle: String(localized: "سورة \(s.name) · الآية \(Quran.digits(ayah - s.start + 1))"),
             MPMediaItemPropertyArtist: reciter.name,
             MPMediaItemPropertyPlaybackDuration: end,
-            MPNowPlayingInfoPropertyElapsedPlaybackTime: seeking ? timings.start(s.id, ayah - s.start + 1) : player.currentTime().seconds,
+            MPNowPlayingInfoPropertyElapsedPlaybackTime: seeking ? timings.start(s.id, ayah - s.start + 1) : position,
             MPNowPlayingInfoPropertyPlaybackRate: isPlaying ? 1.0 : 0.0,
         ]
     }
