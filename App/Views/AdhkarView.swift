@@ -20,7 +20,7 @@ struct AdhkarView: View {
         self.salah = salah
         self.day = day
         self.done = done
-        _tasbih = State(initialValue: adhkar)
+        _adhkar = State(initialValue: adhkar)
     }
 
     private var arabicUI: Bool { Format.isRTL }

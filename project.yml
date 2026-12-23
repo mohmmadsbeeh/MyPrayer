@@ -173,8 +173,7 @@ targets:
       - Shared/Intents
       - path: Resources
       - path: App/Fonts
-        excludes: ["*Amiri*"]
-        excludes: ["*.txt"]
+        excludes: ["*.txt", "Amiri-Regular.ttf"]
     dependencies:
       - package: Adhan
     settings:
