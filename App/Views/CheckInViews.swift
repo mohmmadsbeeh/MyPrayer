@@ -22,7 +22,7 @@ struct PrayerTimeScreen: View {
         ZStack {
             Theme.charcoal.ignoresSafeArea()
             if step == .adhkar {
-                AdhkarCounter(done: close)
+                AdhkarView(salah: lock.salah, day: lock.day, done: close)
                     .transition(.opacity)
             } else {
                 // السماء كاملة: العنوان في السماء، والأزرار على الأرض تحت المسجد
@@ -37,7 +37,8 @@ struct PrayerTimeScreen: View {
                 .transition(.opacity)
             }
         }
-        .overlay(alignment: .bottom) { UndoBar().padding(.bottom, 24) }
+        // صفحة الأذكار تعرض «تراجع» مكان أزرارها
+        .overlay(alignment: .bottom) { if step != .adhkar { UndoBar().padding(.bottom, 24) } }
         .overlay(alignment: .top) { AdhanBar().padding(.top, 8) }
         .animation(.easeOut(duration: 0.2), value: step)
         .foregroundStyle(Theme.paper)
@@ -191,113 +192,6 @@ struct PrayerTimeScreen: View {
 
     private func skip() {
         if model.emergencyUnlock() { close() } else { step = .confirmSkip }
-    }
-}
-
-// MARK: - أذكار ما بعد الصلاة
-
-/// عدّاد كبير في الوسط: اضغط في أي مكان للعدّ. اختيارية، ولا تؤثر على السلسلة.
-struct AdhkarCounter: View {
-    let done: () -> Void
-
-    struct Dhikr {
-        let arabic: String
-        let latin: String
-        let count: Int
-    }
-
-    static let items: [Dhikr] = [
-        .init(arabic: "أستغفر الله", latin: "Astaghfirullah", count: 3),
-        .init(arabic: "سبحان الله", latin: "SubhanAllah", count: 33),
-        .init(arabic: "الحمد لله", latin: "Alhamdulillah", count: 33),
-        .init(arabic: "الله أكبر", latin: "Allahu Akbar", count: 33),
-        .init(arabic: "لا إله إلا الله وحده لا شريك له، له الملك وله الحمد وهو على كل شيء قدير",
-              latin: "La ilaha illallahu wahdahu la sharika lah, lahul-mulku wa lahul-hamd, wa huwa 'ala kulli shay'in qadir",
-              count: 1),
-    ]
-
-    /// النص العربي في الواجهة العربية فقط، والنقحرة في غيرها
-    private var arabicUI: Bool { Bundle.main.preferredLocalizations.first?.hasPrefix("ar") ?? true }
-
-    @State private var index = 0
-    @State private var count = 0
-    @State private var taps = 0
-
-    private var finished: Bool { index >= Self.items.count }
-
-    var body: some View {
-        VStack(spacing: 0) {
-            HStack {
-                Text("أذكار بعد الصلاة").font(.app(.footnote, .medium)).foregroundStyle(Theme.paperMute)
-                Spacer()
-                Button(finished ? "تمّ" : "تخطٍّ", action: done)
-                    .font(.app(.callout, .semibold))
-                    .frame(minWidth: 44, minHeight: 44)
-            }
-            .padding(.horizontal, 20)
-
-            Spacer()
-
-            if finished {
-                Text("تقبّل الله")
-                    .font(.app(size: 34, .bold))
-            } else {
-                let d = Self.items[index]
-                Text(arabicUI ? d.arabic : d.latin)
-                    .font(.app(size: d.count == 1 ? 22 : 34, .bold))
-                    .multilineTextAlignment(.center)
-                    .padding(.horizontal, 28)
-                    .frame(minHeight: 120)
-                Text("\(count)")
-                    .font(.app(size: 88, .semibold))
-                    .monospacedDigit()
-                    .contentTransition(.numericText(value: Double(count)))
-                Text("من \(d.count)")
-                    .font(.app(.callout))
-                    .foregroundStyle(Theme.paperMute)
-            }
-
-            Spacer()
-
-            HStack(spacing: 6) {
-                ForEach(Self.items.indices, id: \.self) { i in
-                    Rectangle()
-                        .fill(i < index ? Theme.mosqueGreen : (i == index ? Theme.paper : Theme.hairline))
-                        .frame(height: 3)
-                }
-            }
-            .padding(.horizontal, 20)
-            .padding(.bottom, finished ? 28 : 12)
-
-            if finished {
-                Button(action: done) { Text("تمّ").frame(maxWidth: .infinity) }
-                    .buttonStyle(FlatButtonStyle(kind: .primary))
-                    .padding(.horizontal, 20)
-                    .padding(.bottom, 20)
-            } else {
-                Text("اضغط في أي مكان للعدّ")
-                    .font(.app(.footnote))
-                    .foregroundStyle(Theme.paperMute)
-                    .padding(.bottom, 24)
-            }
-        }
-        .foregroundStyle(Theme.paper)
-        .contentShape(Rectangle())
-        .onTapGesture(perform: tap)
-        .sensoryFeedback(.impact(weight: .light), trigger: taps)
-        .accessibilityAction(named: Text("عدّ"), tap)
-    }
-
-    private func tap() {
-        guard !finished else { return }
-        taps += 1
-        withAnimation(.easeOut(duration: 0.15)) {
-            count += 1
-            if count >= Self.items[index].count {
-                index += 1
-                count = 0
-            }
-        }
     }
 }
 
