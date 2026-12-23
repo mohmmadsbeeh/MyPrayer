@@ -35,6 +35,7 @@ struct PrayerProvider: TimelineProvider {
     func getTimeline(in context: Context, completion: @escaping (Timeline<PrayerEntry>) -> Void) {
         let now = Date()
         let settings = SharedStore.shared.settings
+        SharedStore.shared.recordWidgetPing(hasLocation: settings.hasLocation)
         let cal = Calendar.current
         var dates: [Date] = [now]
         for offset in 0...1 {
@@ -90,6 +91,8 @@ private struct SkyBand: View {
             SkyPainter.draw(&ctx, size: size, state: state, horizonY: h * horizon, time: 0,
                             mosqueScale: min(1, h * 2.2 / max(w, 1)), mosqueX: w * 0.5)
         }
+        // Canvas لا يقصّ وحده: بدونه تنزل الغيوم ووهج الشمس تحت الشريط
+        .clipped()
     }
 }
 

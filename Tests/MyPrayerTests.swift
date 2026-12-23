@@ -1,3 +1,4 @@
+import AVFoundation
 import CoreGraphics
 import XCTest
 @testable import MyPrayer
@@ -464,5 +465,54 @@ final class LiveActivityStateTests: XCTestCase {
         let st = try JSONDecoder().decode(PrayerActivityAttributes.ContentState.self, from: Data(json.utf8))
         XCTAssertEqual(st.salah, .asr)
         XCTAssertEqual(try JSONDecoder().decode(PrayerActivityAttributes.self, from: Data("{}".utf8)).version, 1)
+    }
+}
+
+final class AdhanImportTests: XCTestCase {
+    private func fixture(_ name: String, _ ext: String) throws -> URL {
+        try XCTUnwrap(Bundle(for: Self.self).url(forResource: name, withExtension: ext))
+    }
+
+    private func check(_ src: URL, storedAs ext: String) async throws {
+        let v = try await AdhanImporter.importFile(src, name: " أذاني ")
+        defer { AdhanLibrary.delete(v.id) }
+        XCTAssertEqual(AdhanLibrary.voice(v.id)?.name, "أذاني")
+        let full = try XCTUnwrap(AdhanLibrary.fullURL(v))
+        XCTAssertEqual(full.pathExtension, ext)
+        XCTAssertGreaterThan(try AVAudioPlayer(contentsOf: full).duration, 33)
+        let clip = try AVAudioPlayer(contentsOf: XCTUnwrap(AdhanLibrary.clipURL(v))).duration
+        XCTAssertGreaterThan(clip, 9)
+        XCTAssertLessThan(clip, 30)
+    }
+
+    func testImportsVariableBitrateMP3() async throws {
+        try await check(fixture("adhan-vbr", "mp3"), storedAs: "mp3")
+    }
+
+    /// ملف m4a باسم mp3 (شائع في مواقع التنزيل)
+    func testImportsM4ANamedMP3() async throws {
+        try await check(fixture("adhan-mislabeled", "mp3"), storedAs: "m4a")
+    }
+
+    func testRejectsNonAudio() async throws {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("note.mp3")
+        try Data("not audio at all, just some text".utf8).write(to: url)
+        do {
+            _ = try await AdhanImporter.importFile(url, name: "x")
+            XCTFail("should not import")
+        } catch {
+            XCTAssertEqual(error as? AdhanImporter.ImportError, .unsupported)
+        }
+    }
+
+    func testReadsAppGroupsFromSigningProfile() {
+        let xml = """
+        <?xml version="1.0" encoding="UTF-8"?><plist version="1.0"><dict><key>Entitlements</key><dict>\
+        <key>com.apple.security.application-groups</key><array><string>group.a</string><string>group.b</string></array>\
+        </dict></dict></plist>
+        """
+        let data = Data([0x30, 0x82, 0x00, 0xFF]) + Data(xml.utf8) + Data([0x00, 0xA0])
+        XCTAssertEqual(SigningProfile.groups(in: data), ["group.a", "group.b"])
+        XCTAssertEqual(SigningProfile.groups(in: Data([1, 2, 3])), [])
     }
 }

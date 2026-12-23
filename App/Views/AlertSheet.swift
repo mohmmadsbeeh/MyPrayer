@@ -9,7 +9,7 @@ struct AlertSheet: View {
 
     @State private var voices: [AdhanVoice] = AdhanLibrary.all()
     @State private var showImporter = false
-    @State private var pendingFile: URL?
+    @State private var renaming: AdhanVoice?
     @State private var newName = ""
     @State private var importing = false
     @State private var message: String?
@@ -65,15 +65,17 @@ struct AlertSheet: View {
         .presentationBackground(Theme.charcoal)
         .presentationCornerRadius(12)
         .onDisappear { if player.isPreview { player.stop() } }
-        .fileImporter(isPresented: $showImporter, allowedContentTypes: [.audio]) { result in
-            if case .success(let url) = result {
-                pendingFile = url
-                newName = url.deletingPathExtension().lastPathComponent
+        // كل ملف قابل للاختيار: بعض التطبيقات لا تعرّف ملفات mp3 كصوت فتظهر رمادية؛ نفحص المحتوى بعدها
+        .fileImporter(isPresented: $showImporter, allowedContentTypes: [.audio, .audiovisualContent, .data]) { result in
+            switch result {
+            case .success(let url): add(url)
+            case .failure(let error): message = error.localizedDescription
             }
         }
-        .alert("اسم الأذان", isPresented: Binding(get: { pendingFile != nil }, set: { if !$0 { pendingFile = nil } })) {
+        .alert("اسم الأذان", isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } }),
+               presenting: renaming) { v in
             TextField("مثلاً: أذان مسجدي", text: $newName)
-            Button("إضافة") { if let url = pendingFile { add(url) } }
+            Button("حفظ") { rename(v) }
             Button("إلغاء", role: .cancel) {}
         }
         .alert(message ?? "", isPresented: Binding(get: { message != nil }, set: { if !$0 { message = nil } })) {
@@ -81,8 +83,8 @@ struct AlertSheet: View {
         }
         .confirmationDialog("حذف هذا الأذان؟", isPresented: Binding(get: { confirmDelete != nil },
                                                                  set: { if !$0 { confirmDelete = nil } }),
-                            titleVisibility: .visible) {
-            Button("حذف", role: .destructive) { if let v = confirmDelete { delete(v) } }
+                            titleVisibility: .visible, presenting: confirmDelete) { v in
+            Button("حذف", role: .destructive) { delete(v) }
         }
     }
 
@@ -151,11 +153,14 @@ struct AlertSheet: View {
             .accessibilityLabel(Text(playing ? "إيقاف" : "معاينة \(v.name)"))
 
             if !v.isBuiltin {
-                Button { confirmDelete = v } label: {
-                    Image(systemName: "trash").foregroundStyle(Theme.paperMute).frame(width: 36, height: 44)
+                Menu {
+                    Button { newName = v.name; renaming = v } label: { Label("إعادة تسمية", systemImage: "pencil") }
+                    Button(role: .destructive) { confirmDelete = v } label: { Label("حذف", systemImage: "trash") }
+                } label: {
+                    Image(systemName: "ellipsis").foregroundStyle(Theme.paperMute).frame(width: 36, height: 44)
+                        .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
-                .accessibilityLabel(Text("حذف \(v.name)"))
+                .accessibilityLabel(Text("خيارات \(v.name)"))
             }
         }
         .overlay(alignment: .top) { Rectangle().fill(Theme.hairline).frame(height: 1) }
@@ -183,18 +188,25 @@ struct AlertSheet: View {
     }
 
     private func add(_ url: URL) {
-        let name = newName.trimmingCharacters(in: .whitespacesAndNewlines)
         importing = true
         Task {
             do {
-                let v = try await AdhanImporter.importFile(url, name: name.isEmpty ? url.deletingPathExtension().lastPathComponent : name)
+                let v = try await AdhanImporter.importFile(url, name: url.deletingPathExtension().lastPathComponent)
                 voices = AdhanLibrary.all()
                 set(voice: v)
             } catch {
+                SharedStore.shared.recordError("Adhan import (\(url.pathExtension)): \(error)")
                 message = String(localized: "تعذّر استيراد الصوت: \(error.localizedDescription)")
             }
             importing = false
         }
+    }
+
+    private func rename(_ v: AdhanVoice) {
+        let name = newName.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !name.isEmpty else { return }
+        AdhanLibrary.setName(name, for: v.id)
+        voices = AdhanLibrary.all()
     }
 
     private func delete(_ v: AdhanVoice) {

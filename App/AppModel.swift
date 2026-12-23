@@ -23,6 +23,7 @@ final class AppModel {
     private(set) var screenTimeRevoked = false
 
     init() {
+        store.prepareSharing()
         settings = store.settings
         log = store.log
         streakRun = Streaks.run(log: store.log)
