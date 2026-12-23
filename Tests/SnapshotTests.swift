@@ -24,6 +24,11 @@ final class SnapshotTests: XCTestCase {
         }
         log.mark(.fajr, day: DayKey.of(today), at: .home)
         store.log = log
+        store.sunnah = Dictionary(uniqueKeysWithValues: (0...6).compactMap { back in
+            DayKey.calendar.date(byAdding: .day, value: -back, to: today).map {
+                (DayKey.of($0), Set(Sunnah.allCases.prefix(1 + back).map(\.rawValue)))
+            }
+        })
     }
 
     override func tearDown() async throws { SharedStore.shared.eraseAll() }
@@ -61,10 +66,15 @@ final class SnapshotTests: XCTestCase {
     }
 
     func testScreens() async throws {
+        // أول لقطة في المحاكي بطيئة وقد تتأخر عن شاشتها
+        try await shoot(Color.black, "0-warmup")
         try await shoot(MainTabs(), "1-today")
         try await shoot(StatsView(), "2-stats")
         try await shoot(LockView(), "3-lock")
-        try await shoot(SettingsHome(), "4-settings")
+        try await shoot(HubView(), "4-hub")
+        try await shoot(Pushed { SunnahView() }, "4a-sunnah")
+        try await shoot(Pushed { LearnView() }, "4b-learn")
+        try await shoot(Pushed { GuideDetail(guide: Guide.all[1]) }, "4c-guide")
         try await shoot(PrayerTimeScreen(lock: ActiveLock(salah: .asr, day: DayKey.of(Date()), since: Date(), isTest: false)) {},
                         "5-prayer")
         try await shoot(AlertSheet(salah: .fajr).background(Theme.card), "6-alert")

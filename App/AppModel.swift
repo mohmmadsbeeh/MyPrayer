@@ -15,6 +15,7 @@ final class AppModel {
     /// السلسلة محسوبة مرة واحدة عند تغيّر السجل
     private(set) var streakRun: Streaks.Run
     private(set) var mosque: Mosque?
+    private(set) var sunnah: [String: Set<String>]
     private(set) var selection: FamilyActivitySelection
     private(set) var activeLock: ActiveLock?
     private(set) var screenTimeStatus: AuthorizationStatus
@@ -28,6 +29,7 @@ final class AppModel {
         log = store.log
         streakRun = Streaks.run(log: store.log)
         mosque = store.mosque
+        sunnah = store.sunnah
         selection = store.selection
         activeLock = store.activeLock
         screenTimeStatus = AuthorizationCenter.shared.authorizationStatus
@@ -55,6 +57,7 @@ final class AppModel {
         settings = store.settings
         setLog(store.log)
         mosque = store.mosque
+        sunnah = store.sunnah
         refresh()
     }
 
@@ -189,6 +192,31 @@ final class AppModel {
             WidgetCenter.shared.reloadAllTimelines()
         }
     }
+
+    // MARK: Sunnah
+
+    func didSunnah(_ s: Sunnah, day: String) -> Bool { sunnah[day]?.contains(s.rawValue) == true }
+
+    func toggleSunnah(_ s: Sunnah, day: String) {
+        var set = sunnah[day] ?? []
+        if set.remove(s.rawValue) == nil { set.insert(s.rawValue) }
+        sunnah[day] = set.isEmpty ? nil : set
+        store.sunnah = sunnah
+    }
+
+    // MARK: Pinned tiles
+
+    var pinned: [HubItem] { settings.pinned.compactMap(HubItem.init(rawValue:)) }
+
+    func isPinned(_ i: HubItem) -> Bool { settings.pinned.contains(i.rawValue) }
+
+    func togglePin(_ i: HubItem) {
+        update { s in
+            if let at = s.pinned.firstIndex(of: i.rawValue) { s.pinned.remove(at: at) } else { s.pinned.append(i.rawValue) }
+        }
+    }
+
+    // MARK: Undo
 
     /// آخر تسجيل يمكن التراجع عنه (يظهر شريط «تم التسجيل · تراجع»)
     var undo: UndoEntry?
@@ -410,6 +438,7 @@ final class AppModel {
         settings = AppSettings()
         setLog(PrayerLog())
         mosque = nil
+        sunnah = [:]
         selection = FamilyActivitySelection()
         activeLock = nil
         WidgetCenter.shared.reloadAllTimelines()

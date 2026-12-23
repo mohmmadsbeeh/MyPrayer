@@ -20,6 +20,10 @@ _Avoid_: Mark dialog, where-did-you-pray dialog
 The optional counted remembrance offered after a **Check-in** from the **Lock**, and from Today at any time: Astaghfirullah ×3, SubhanAllah ×33, Alhamdulillah ×33, Allahu Akbar ×33, then the completing tahlil once. It never affects the **Streak**.
 _Avoid_: Tasbih (as a feature name), dhikr counter
 
+**Sunnah prayer**:
+A voluntary prayer (the twelve rawatib, Duha, Qiyam, Witr) with its own time window. It can be ticked and unticked, has no **Lock**, and never affects the **Streak**. After midnight and before Fajr it belongs to the previous day.
+_Avoid_: Extra prayer
+
 **On time**:
 A **Check-in** made before the **Prayer**'s time ends, at the mosque or elsewhere.
 _Avoid_: في وقتها (as a separate status), done

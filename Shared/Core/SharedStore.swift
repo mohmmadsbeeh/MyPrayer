@@ -24,13 +24,14 @@ final class SharedStore {
         static let selection = "selection.v1"
         static let activeLock = "activeLock.v1"
         static let emergency = "emergency.v1"
+        static let sunnah = "sunnah.v1"
         static let decodeFailures = "decodeFailures.v1"
         static let widgetPing = "widgetPing.v1"
         static let adopted = "adopted.v1"
         static let mirrorSeeded = "mirrorSeeded.v1"
 
         /// ما يجب أن تراه كل الإضافات
-        static let shared = [settings, log, mosque, selection, activeLock, emergency]
+        static let shared = [settings, log, mosque, selection, activeLock, emergency, sunnah]
     }
 
     // MARK: التخزين الخام
@@ -163,6 +164,12 @@ final class SharedStore {
         mutate(Key.log, default: PrayerLog(), change)
     }
 
+    /// السنن المسجّلة: dayKey -> أسماء السنن
+    var sunnah: [String: Set<String>] {
+        get { load(Key.sunnah) ?? [:] }
+        set { save(newValue, Key.sunnah) }
+    }
+
     var mosque: Mosque? {
         get { load(Key.mosque) }
         set { save(newValue, Key.mosque) }
@@ -211,9 +218,11 @@ final class SharedStore {
         var settings: AppSettings
         var log: PrayerLog
         var mosque: Mosque?
+        /// غير موجودة في النسخ القديمة
+        var sunnah: [String: Set<String>]?
     }
 
-    func makeBackup() -> Backup { Backup(settings: settings, log: log, mosque: mosque) }
+    func makeBackup() -> Backup { Backup(settings: settings, log: log, mosque: mosque, sunnah: sunnah) }
 
     func restore(_ b: Backup) {
         var s = b.settings
@@ -226,6 +235,7 @@ final class SharedStore {
         settings = s
         updateLog { $0 = b.log.merged(with: $0) }
         mosque = b.mosque
+        if let other = b.sunnah { sunnah = sunnah.merging(other) { $0.union($1) } }
     }
 
     /// حذف كل البيانات والعودة لشاشة البداية

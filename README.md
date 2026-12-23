@@ -58,7 +58,7 @@ git clone https://github.com/mohmmadsbeeh/MyPrayer.git && cd MyPrayer
 
 ```
 App/                  التطبيق (SwiftUI، iOS 17)
-  Views/              اليوم، القفل، مسجدي، الإحصائيات، القبلة، التقويم، المقالات، الإعدادات
+  Views/              اليوم، القفل، مسجدي، الإحصائيات، القبلة، التقويم، تعلّم، المزيد، السنن، الإعدادات
 Shared/Core/          النماذج والتخزين المشترك (App Group) والألوان — في كل الأهداف
 Shared/Scheduling/    حساب الأوقات، جدولة القفل والتنبيهات
 Shared/Intents/       زر «صلّيت» في الأداة واختصار Siri

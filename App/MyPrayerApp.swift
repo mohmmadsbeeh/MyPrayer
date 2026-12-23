@@ -198,14 +198,14 @@ struct RootView: View {
 }
 
 enum AppTab: CaseIterable, Hashable {
-    case today, progress, lock, settings
+    case today, progress, lock, more
 
     var title: LocalizedStringKey {
         switch self {
         case .today: return "اليوم"
         case .progress: return "التقدّم"
         case .lock: return "القفل"
-        case .settings: return "الإعدادات"
+        case .more: return "المزيد"
         }
     }
 
@@ -214,7 +214,7 @@ enum AppTab: CaseIterable, Hashable {
         case .today: return "house.fill"
         case .progress: return "chart.bar.fill"
         case .lock: return "lock.fill"
-        case .settings: return "gearshape.fill"
+        case .more: return "square.grid.2x2.fill"
         }
     }
 }
@@ -240,9 +240,10 @@ struct MainTabs: View {
             case .today: TodayView()
             case .progress: StatsView()
             case .lock: LockView()
-            case .settings: SettingsHome()
+            case .more: HubView()
             }
         }
+        .environment(\.switchTab) { tab = $0 }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Theme.background)
         .overlay(alignment: .bottom) {
@@ -293,53 +294,6 @@ struct TabPill: View {
                 .allowsHitTesting(false)
         }
         .sensoryFeedback(.selection, trigger: selection)
-    }
-}
-
-/// تبويب الإعدادات: الأدوات والمسجد والإعدادات
-struct SettingsHome: View {
-    @Environment(AppModel.self) private var model
-
-    var body: some View {
-        NavigationStack {
-            List {
-                Group {
-                    Section {
-                        NavigationLink { MosqueView() } label: {
-                            row("مسجدي", model.mosque?.name, "building.columns.fill")
-                        }
-                        NavigationLink { SettingsView() } label: {
-                            row("أوقات الصلاة والتنبيهات", model.settings.placeName, "slider.horizontal.3")
-                        }
-                    }
-                    Section {
-                        NavigationLink { QiblaView() } label: { row("القبلة", nil, "location.north.line.fill") }
-                        NavigationLink { HijriCalendarView() } label: { row("التقويم الهجري", nil, "calendar") }
-                        NavigationLink { ArticlesView() } label: { row("مقالات", nil, "book.fill") }
-                    }
-                }
-                .themedRows()
-            }
-            .themedList()
-            .rootTitle("الإعدادات")
-        }
-    }
-
-    private func row(_ title: LocalizedStringKey, _ detail: String?, _ icon: String) -> some View {
-        HStack(spacing: 14) {
-            Image(systemName: icon)
-                .font(.system(size: 15, weight: .semibold))
-                .foregroundStyle(Theme.mint)
-                .frame(width: 34, height: 34)
-                .background(Theme.mintSoft, in: RoundedRectangle(cornerRadius: 11))
-            VStack(alignment: .leading, spacing: 1) {
-                Text(title).font(.app(.body, .medium))
-                if let detail, !detail.isEmpty {
-                    Text(detail).font(.app(.caption)).foregroundStyle(.white.opacity(0.55)).lineLimit(1)
-                }
-            }
-        }
-        .padding(.vertical, 2)
     }
 }
 
