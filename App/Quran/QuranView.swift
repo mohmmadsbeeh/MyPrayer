@@ -412,8 +412,8 @@ struct WirdSheet: View {
 }
 
 /// المعدود بصيغته الصحيحة: ٧ آيات، ٢٨٦ آية
-private enum Counted {
-    private static func isFew(_ n: Int) -> Bool { (3...10).contains(n % 100) }
+enum Counted {
+    static func isFew(_ n: Int) -> Bool { (3...10).contains(n % 100) }
 
     static func ayahs(_ n: Int) -> String { isFew(n) ? String(localized: "\(Format.number(n)) آيات") : String(localized: "\(Format.number(n)) آية") }
     static func pages(_ n: Int) -> String { isFew(n) ? String(localized: "\(Format.number(n)) صفحات") : String(localized: "\(Format.number(n)) صفحة") }

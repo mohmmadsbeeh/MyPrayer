@@ -26,13 +26,14 @@ final class SharedStore {
         static let emergency = "emergency.v1"
         static let sunnah = "sunnah.v1"
         static let quran = "quran.v1"
+        static let adhkar = "adhkar.v1"
         static let decodeFailures = "decodeFailures.v1"
         static let widgetPing = "widgetPing.v1"
         static let adopted = "adopted.v1"
         static let mirrorSeeded = "mirrorSeeded.v1"
 
         /// ما يجب أن تراه كل الإضافات
-        static let shared = [settings, log, mosque, selection, activeLock, emergency, sunnah, quran]
+        static let shared = [settings, log, mosque, selection, activeLock, emergency, sunnah, quran, adhkar]
     }
 
     // MARK: التخزين الخام
@@ -176,6 +177,11 @@ final class SharedStore {
         set { save(newValue, Key.quran) }
     }
 
+    var adhkar: AdhkarState {
+        get { load(Key.adhkar) ?? AdhkarState() }
+        set { save(newValue, Key.adhkar) }
+    }
+
     var mosque: Mosque? {
         get { load(Key.mosque) }
         set { save(newValue, Key.mosque) }
@@ -227,9 +233,10 @@ final class SharedStore {
         /// غير موجودة في النسخ القديمة
         var sunnah: [String: Set<String>]?
         var quran: QuranState?
+        var adhkar: AdhkarState?
     }
 
-    func makeBackup() -> Backup { Backup(settings: settings, log: log, mosque: mosque, sunnah: sunnah, quran: quran) }
+    func makeBackup() -> Backup { Backup(settings: settings, log: log, mosque: mosque, sunnah: sunnah, quran: quran, adhkar: adhkar) }
 
     func restore(_ b: Backup) {
         var s = b.settings
@@ -243,6 +250,7 @@ final class SharedStore {
         updateLog { $0 = b.log.merged(with: $0) }
         mosque = b.mosque
         if let q = b.quran { quran = q }
+        if let a = b.adhkar { adhkar = a }
         if let other = b.sunnah { sunnah = sunnah.merging(other) { $0.union($1) } }
     }
 

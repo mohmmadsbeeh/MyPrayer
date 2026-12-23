@@ -67,6 +67,28 @@ _Avoid_: Completion
 The audio of a sura by the chosen reciter, followed ayah by ayah on the page.
 _Avoid_: Playback, track
 
+## Adhkar and lessons
+
+**Adhkar Session**:
+The adhkar of one time of day (morning, evening, sleep, waking, after a **Prayer**), read one dhikr at a time with its count. Finishing it marks it done for that day; the night's session belongs to the evening before.
+_Avoid_: Routine, reading
+
+**Collection**:
+A titled list of adhkar that is browsed, not counted through: a set, a group or a chapter of Hisn al-Muslim.
+_Avoid_: Category, folder
+
+**Lesson**:
+One of the five prayers taught step by step, rak'ah by rak'ah, with a saved place.
+_Avoid_: Course, tutorial
+
+**Guide**:
+A short numbered page for a purification or a special prayer.
+_Avoid_: Article (that is a text without steps)
+
+**Training**:
+Learning a sura or the tashahhud by heart, line by line, with a mode that hides the text.
+_Avoid_: Quiz, exercise
+
 ## Lock
 
 **Lock**:

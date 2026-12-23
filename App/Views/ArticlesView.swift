@@ -3,7 +3,13 @@ import SwiftUI
 /// مقالات قصيرة عن الصلاة. النصوص الشرعية مأخوذة من مصادرها مع ذكر المرجع،
 /// والترجمات الإنجليزية والتركية ترجمة للمعنى.
 struct Article: Identifiable {
-    struct Text3 { let ar: String; let en: String; let tr: String }
+    struct Text3 {
+        let ar: String, en: String, tr: String
+
+        init(ar: String, en: String, tr: String) { (self.ar, self.en, self.tr) = (ar, en, tr) }
+        /// نص بالعربية فقط
+        init(_ ar: String) { self.init(ar: ar, en: ar, tr: ar) }
+    }
 
     let id: String
     let symbol: String
@@ -20,34 +26,7 @@ struct Article: Identifiable {
     }
 }
 
-/// «تعلّم»: الوضوء والصلاة خطوة بخطوة، ثم المقالات
-struct LearnView: View {
-    var body: some View {
-        List {
-            Section("خطوة بخطوة") {
-                ForEach(Guide.all) { g in
-                    NavigationLink { GuideDetail(guide: g) } label: {
-                        Label(Article.pick(g.title), systemImage: g.symbol)
-                    }
-                }
-            }
-            .themedRows()
-            Section("مقالات") {
-                ForEach(Article.all) { a in
-                    NavigationLink { ArticleDetail(article: a) } label: {
-                        Label(Article.pick(a.title), systemImage: a.symbol)
-                    }
-                }
-            }
-            .themedRows()
-        }
-        .themedList()
-        .navigationTitle("تعلّم")
-        .navigationBarTitleDisplayMode(.inline)
-    }
-}
-
-private struct ArticleDetail: View {
+struct ArticleDetail: View {
     let article: Article
 
     var body: some View {

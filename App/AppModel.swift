@@ -17,6 +17,9 @@ final class AppModel {
     private(set) var mosque: Mosque?
     private(set) var sunnah: [String: Set<String>]
     private(set) var quran: QuranState
+    private(set) var adhkar: AdhkarState
+    /// أذكار مفتوحة ذكراً ذكراً (شاشة كاملة فوق كل التبويبات)
+    var adhkarSession: AdhkarTarget?
     /// صفحة المصحف المطلوب فتحها (شاشة القراءة فوق كل التبويبات)
     var reader: ReaderTarget?
     private(set) var selection: FamilyActivitySelection
@@ -34,6 +37,7 @@ final class AppModel {
         mosque = store.mosque
         sunnah = store.sunnah
         quran = store.quran
+        adhkar = store.adhkar
         selection = store.selection
         activeLock = store.activeLock
         screenTimeStatus = AuthorizationCenter.shared.authorizationStatus
@@ -69,6 +73,7 @@ final class AppModel {
         mosque = store.mosque
         sunnah = store.sunnah
         quran = store.quran
+        adhkar = store.adhkar
         refresh()
     }
 
@@ -241,6 +246,25 @@ final class AppModel {
 
     /// من حيث توقّف الورد
     func openWird() { openQuran(page: quran.wirdPage ?? quran.page ?? 1) }
+
+    // MARK: Adhkar
+
+    func updateAdhkar(_ change: (inout AdhkarState) -> Void) {
+        let old = adhkar
+        change(&adhkar)
+        guard adhkar != old else { return }
+        store.adhkar = adhkar
+        func plan(_ a: AdhkarState) -> [Int?] { [a.morning, a.evening, a.sleep] }
+        // التذكير يُلغى لليوم الذي قُرئت أذكاره
+        if plan(adhkar) != plan(old) || (adhkar.hasReminder && adhkar.done != old.done) { NotificationScheduler.reschedule() }
+    }
+
+    /// يفتح أذكار وقت معيّن من أولها
+    func openAdhkar(_ session: AdhkarNow.Session, now: Date = Date()) {
+        openAdhkar(.opened(session, at: now, settings: settings))
+    }
+
+    func openAdhkar(_ now: AdhkarNow) { adhkarSession = AdhkarTarget(id: now.session.rawValue, now: now) }
 
     // MARK: Pinned tiles
 
@@ -487,6 +511,8 @@ final class AppModel {
         QuranAudio.shared.deleteAll()
         reader = nil
         quran = QuranState()
+        adhkarSession = nil
+        adhkar = AdhkarState()
         selection = FamilyActivitySelection()
         activeLock = nil
         WidgetCenter.shared.reloadAllTimelines()

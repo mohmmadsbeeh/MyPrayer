@@ -49,7 +49,7 @@ enum HubItem: String, CaseIterable, Identifiable {
         case .travel: return "وضع السفر"
         case .fajr: return "منبّه الفجر"
         case .lock: return "القفل"
-        case .learn: return "تعلّم"
+        case .learn: return "تعلّم الصلاة"
         case .quran: return "القرآن"
         case .adhkar: return "الأذكار"
         case .qibla: return "القبلة"
@@ -83,9 +83,8 @@ extension EnvironmentValues {
     @Entry var switchTab: (AppTab) -> Void = { _ in }
 }
 
-/// يفتح وجهة: تبويباً، أو شاشة كاملة (الأذكار)، أو صفحة داخلية
+/// يفتح وجهة: تبويباً، أو نافذة، أو صفحة داخلية
 struct HubLink<Label: View>: View {
-    @Environment(AppModel.self) private var model
     @Environment(\.switchTab) private var switchTab
     let item: HubItem
     @ViewBuilder var label: Label
@@ -95,15 +94,7 @@ struct HubLink<Label: View>: View {
         switch item {
         case .lock: Button { switchTab(.lock) } label: { label }
         case .progress: Button { switchTab(.progress) } label: { label }
-        case .adhkar:
-            Button { open = true } label: { label }
-                .fullScreenCover(isPresented: $open) {
-                    AdhkarView(salah: PrayerTimesService.current(at: Date(), settings: model.settings).map {
-                                   model.settings.checkInTarget($0, day: DayKey.of(Date()), log: model.log) ?? $0
-                               },
-                               day: DayKey.of(Date())) { open = false }
-                        .preferredColorScheme(.dark)
-                }
+        case .adhkar: NavigationLink { AdhkarHome() } label: { label }
         case .sunnah: Button { open = true } label: { label }.sheet(isPresented: $open) { SunnahSheet() }
         case .travel: Button { open = true } label: { label }.sheet(isPresented: $open) { TravelSheet() }
         case .quran: NavigationLink { QuranView() } label: { label }
