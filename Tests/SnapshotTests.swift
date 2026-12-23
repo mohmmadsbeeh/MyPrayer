@@ -72,6 +72,27 @@ final class SnapshotTests: XCTestCase {
             .background(Theme.card), "7-checkin")
         try await shoot(Pushed { SettingsView() }, "8-pushed-settings")
         try await shoot(Pushed { QiblaView() }, "9-pushed-qibla")
+        try await shootAdhkar()
+    }
+
+    /// صفحة الأذكار: وسط العدّ، البداية (3 حبّات)، الذكر الطويل، والنهاية
+    private func shootAdhkar() async throws {
+        let today = DayKey.of(Date())
+        let old = DayKey.of(try XCTUnwrap(DayKey.calendar.date(byAdding: .day, value: -20, to: Date())))
+        func after(_ taps: Int) -> AdhkarCount {
+            var t = AdhkarCount()
+            for _ in 0..<taps { t.tap() }
+            return t
+        }
+        // صلاة قديمة بلا تسجيل: «خرج وقتها» ومعها الزران
+        try await shoot(AdhkarView(salah: .fajr, day: old, adhkar: after(3 + 21)) {}, "a1-adhkar-late")
+        try await shoot(AdhkarView(salah: .fajr, day: today, adhkar: after(1)) {}, "a2-adhkar-start")
+        var last = after(3 + 99)
+        last.advance()
+        try await shoot(AdhkarView(salah: .fajr, day: today, adhkar: last) {}, "a3-adhkar-tahlil")
+        last.tap()
+        last.advance()
+        try await shoot(AdhkarView(salah: .fajr, day: today, adhkar: last) {}, "a4-adhkar-done")
     }
 
     /// رأس الشاشة وشريط الأداة وصورة الحجب في كل صلاة

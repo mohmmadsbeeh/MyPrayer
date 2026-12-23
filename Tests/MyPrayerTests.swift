@@ -516,3 +516,60 @@ final class AdhanImportTests: XCTestCase {
         XCTAssertEqual(SigningProfile.groups(in: Data([1, 2, 3])), [])
     }
 }
+
+final class AdhkarCountTests: XCTestCase {
+    private func tapped(_ n: Int) -> AdhkarCount {
+        var t = AdhkarCount()
+        for _ in 0..<n { t.tap() }
+        return t
+    }
+
+    func testHoldsWhenCompleteThenNextTapCountsForNextDhikr() {
+        var t = tapped(3)
+        XCTAssertTrue(t.isHolding)
+        XCTAssertEqual(t.index, 0)
+        t.tap()
+        XCTAssertEqual(t.index, 1)
+        XCTAssertEqual(t.count, 1)
+        XCTAssertTrue(t.isComplete(0))
+    }
+
+    /// 3 + 33 + 33 + 33 + 1 ضغطة بلا انتظار تكمل الكل
+    func testFullRoundFinishes() {
+        var t = tapped(103)
+        XCTAssertEqual(t.counts, [3, 33, 33, 33, 1])
+        XCTAssertFalse(t.finished)
+        t.advance()
+        XCTAssertTrue(t.finished)
+        XCTAssertFalse(t.tap())
+        t.reset()
+        XCTAssertEqual(t, AdhkarCount())
+    }
+
+    func testAdvanceDoesNothingBeforeCompletion() {
+        var t = tapped(2)
+        t.advance()
+        XCTAssertEqual(t.index, 0)
+    }
+
+    func testResetOnlyCurrentAndSelectKeepsCounts() {
+        var t = tapped(3 + 10)
+        t.select(3)
+        t.tap()
+        t.reset()
+        XCTAssertEqual(t.counts, [3, 10, 0, 0, 0])
+        t.select(1)
+        XCTAssertEqual(t.count, 10)
+    }
+
+    /// بعد إكمال ذكر سبق اختياره نتجاوز المكتمل
+    func testSkipsCompletedWhenAdvancing() {
+        var t = AdhkarCount()
+        t.select(1)
+        for _ in 0..<33 { t.tap() }
+        t.select(0)
+        for _ in 0..<3 { t.tap() }
+        t.advance()
+        XCTAssertEqual(t.index, 2)
+    }
+}

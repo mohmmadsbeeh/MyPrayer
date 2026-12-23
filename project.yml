@@ -21,7 +21,7 @@ settings:
     DEVELOPMENT_TEAM: ""
     CODE_SIGN_STYLE: Automatic
     MARKETING_VERSION: "1.1.0"
-    CURRENT_PROJECT_VERSION: "4"
+    CURRENT_PROJECT_VERSION: "5"
     TARGETED_DEVICE_FAMILY: "1"
     # غيّره إن كان مستخدماً في حسابك (يجب أن يبدأ بـ group.)
     APP_GROUP_ID: group.com.myprayer.shared
@@ -64,6 +64,7 @@ targets:
           - IBMPlexSansArabic-Medium.ttf
           - IBMPlexSansArabic-SemiBold.ttf
           - IBMPlexSansArabic-Bold.ttf
+          - Amiri-Regular.ttf
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
         CFBundleURLTypes:
           - CFBundleURLName: com.myprayer.app
@@ -172,6 +173,7 @@ targets:
       - Shared/Intents
       - path: Resources
       - path: App/Fonts
+        excludes: ["*Amiri*"]
         excludes: ["*.txt"]
     dependencies:
       - package: Adhan

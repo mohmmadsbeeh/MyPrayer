@@ -53,8 +53,8 @@ struct TodayView: View {
             .sheet(isPresented: $showLocation) { CitySearchView() }
             .sheet(item: $target) { t in CheckInSheet(target: t) }
             .fullScreenCover(isPresented: $showAdhkar) {
-                AdhkarCounter { showAdhkar = false }
-                    .background(Theme.background.ignoresSafeArea())
+                AdhkarView(salah: PrayerTimesService.current(at: Date(), settings: model.settings),
+                           day: DayKey.of(Date())) { showAdhkar = false }
                     .preferredColorScheme(.dark)
             }
         }

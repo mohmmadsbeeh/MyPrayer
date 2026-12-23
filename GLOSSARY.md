@@ -17,7 +17,7 @@ The sheet in صلاتي where a **Check-in** is made for one **Prayer**, with th
 _Avoid_: Mark dialog, where-did-you-pray dialog
 
 **Post-prayer Adhkar**:
-The optional counted remembrance offered after a **Check-in** from the **Lock**: Astaghfirullah ×3, SubhanAllah ×33, Alhamdulillah ×33, Allahu Akbar ×33, then the completing tahlil once. It never affects the **Streak**.
+The optional counted remembrance offered after a **Check-in** from the **Lock**, and from Today at any time: Astaghfirullah ×3, SubhanAllah ×33, Alhamdulillah ×33, Allahu Akbar ×33, then the completing tahlil once. It never affects the **Streak**.
 _Avoid_: Tasbih (as a feature name), dhikr counter
 
 **On time**:

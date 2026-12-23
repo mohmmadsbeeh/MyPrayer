@@ -41,6 +41,9 @@ extension Font {
         return .custom(AppFont.name(w), size: AppFont.size(style), relativeTo: style)
     }
 
+    /// خط النسخ «أميري» للأذكار (في التطبيق فقط، لا في الإضافات)
+    static func naskh(size: CGFloat) -> Font { .custom("Amiri-Regular", size: size) }
+
     static func app(size: CGFloat, _ weight: Font.Weight = .regular) -> Font {
         .custom(AppFont.name(weight), size: size)
     }
