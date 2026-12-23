@@ -2,18 +2,19 @@ import AVFoundation
 import Foundation
 import Observation
 
-/// «أضف أذانك الخاص»: ملف من «الملفات» يُحفظ كاملاً (m4a أحادي) للتشغيل داخل التطبيق،
+/// «أضف أذانك الخاص»: ملف من «الملفات» يُحفظ كما هو للتشغيل داخل التطبيق،
 /// ويُقتطع منه مقطع للإشعار (<30 ث، IMA4 أحادي) ينتهي عند وقفة نفَس مع تلاشٍ في آخر ثانيتين.
 enum AdhanImporter {
     static let maxClipSeconds: Double = 29
     static let fadeSeconds: Double = 2
 
     enum ImportError: LocalizedError {
-        case noFolder, unreadable
+        case noFolder, notReachable, unsupported
         var errorDescription: String? {
             switch self {
             case .noFolder: return String(localized: "تعذّر الوصول إلى مجلد الأصوات.")
-            case .unreadable: return String(localized: "تعذّر قراءة الملف الصوتي.")
+            case .notReachable: return String(localized: "تعذّر فتح الملف. إن كان على iCloud فنزّله أولاً من تطبيق «الملفات».")
+            case .unsupported: return String(localized: "صيغة الملف غير مدعومة. جرّب mp3 أو m4a أو wav.")
             }
         }
     }
@@ -26,42 +27,15 @@ enum AdhanImporter {
     }
 
     private static func convert(_ src: URL, name: String) throws -> AdhanVoice {
-        let access = src.startAccessingSecurityScopedResource()
-        defer { if access { src.stopAccessingSecurityScopedResource() } }
         guard let sounds = AppGroup.soundsFolder, let fulls = AdhanLibrary.fullFolder else { throw ImportError.noFolder }
-
         let id = "adhan-" + UUID().uuidString.prefix(8).lowercased()
-        let input = try AVAudioFile(forReading: src)
-        let rate = input.processingFormat.sampleRate
-        guard let mono = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: rate, channels: 1, interleaved: false)
-        else { throw ImportError.unreadable }
 
-        // 1) الأذان الكامل + أول 29 ث في الذاكرة لاختيار نقطة القص
-        let fullURL = fulls.appendingPathComponent("\(id).m4a")
-        let aac: [String: Any] = [
-            AVFormatIDKey: kAudioFormatMPEG4AAC,
-            AVSampleRateKey: rate,
-            AVNumberOfChannelsKey: 1,
-            AVEncoderBitRateKey: 64_000,
-        ]
-        var head: [Float] = []
-        let headLimit = Int(maxClipSeconds * rate)
-        do {
-            let full = try AVAudioFile(forWriting: fullURL, settings: aac, commonFormat: .pcmFormatFloat32, interleaved: false)
-            try forEachMonoChunk(input, mono: mono) { buf in
-                try full.write(from: buf)
-                if head.count < headLimit, let d = buf.floatChannelData?[0] {
-                    let n = min(Int(buf.frameLength), headLimit - head.count)
-                    head.append(contentsOf: UnsafeBufferPointer(start: d, count: n))
-                }
-            }
-        } catch {
-            try? FileManager.default.removeItem(at: fullURL)
-            throw error
-        }
-        guard !head.isEmpty else { throw ImportError.unreadable }
+        // 1) نسخة عندنا بالامتداد الصحيح: كثير من ملفات «mp3» المنزّلة هي m4a باسم آخر
+        let temp = try copyIn(src, id: id)
+        defer { try? FileManager.default.removeItem(at: temp) }
 
-        // 2) مقطع الإشعار
+        // 2) مقطع الإشعار من أول 29 ث
+        let (head, rate) = try readHead(temp)
         let (start, end) = clipRange(head, rate: rate)
         var clip = Array(head[start..<end])
         let fade = min(clip.count, Int(fadeSeconds * rate))
@@ -69,33 +43,86 @@ enum AdhanImporter {
             clip[clip.count - fade + i] *= Float(fade - i) / Float(fade)
         }
         let clipURL = sounds.appendingPathComponent("\(id).caf")
-        try writeClip(clip, rate: rate, mono: mono, to: clipURL)
+        try writeClip(clip, rate: rate, to: clipURL)
 
-        AdhanLibrary.setName(name.trimmingCharacters(in: .whitespacesAndNewlines), for: id)
-        return AdhanVoice(id: id, name: name, isBuiltin: false)
+        // 3) الأذان الكامل كما هو
+        do {
+            try FileManager.default.moveItem(at: temp, to: fulls.appendingPathComponent(temp.lastPathComponent))
+        } catch {
+            try? FileManager.default.removeItem(at: clipURL)
+            throw error
+        }
+
+        let clean = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        AdhanLibrary.setName(clean, for: id)
+        return AdhanVoice(id: id, name: clean, isBuiltin: false)
     }
 
-    private static func forEachMonoChunk(_ input: AVAudioFile, mono: AVAudioFormat,
-                                         _ body: (AVAudioPCMBuffer) throws -> Void) throws {
+    /// ينسخ الملف إلى مجلد مؤقت (وينزّله إن كان على iCloud)
+    private static func copyIn(_ src: URL, id: String) throws -> URL {
+        let access = src.startAccessingSecurityScopedResource()
+        defer { if access { src.stopAccessingSecurityScopedResource() } }
+        let raw = FileManager.default.temporaryDirectory.appendingPathComponent("\(id).import")
+        var coordError: NSError?
+        var copyError: Error?
+        NSFileCoordinator().coordinate(readingItemAt: src, options: [], error: &coordError) { url in
+            do { try FileManager.default.copyItem(at: url, to: raw) } catch { copyError = error }
+        }
+        guard coordError == nil, copyError == nil else { throw ImportError.notReachable }
+
+        let handle = try? FileHandle(forReadingFrom: raw)
+        let bytes = (try? handle?.read(upToCount: 16)) ?? nil
+        try? handle?.close()
+        let ext = sniffExtension(bytes ?? Data()) ?? src.pathExtension.lowercased()
+        let out = raw.deletingPathExtension().appendingPathExtension(ext.isEmpty ? "mp3" : ext)
+        try FileManager.default.moveItem(at: raw, to: out)
+        return out
+    }
+
+    /// الصيغة من أول بايتات الملف
+    static func sniffExtension(_ d: Data) -> String? {
+        let b = [UInt8](d)
+        func text(_ from: Int, _ s: String) -> Bool {
+            b.count >= from + s.utf8.count && Array(b[from..<(from + s.utf8.count)]) == Array(s.utf8)
+        }
+        if text(4, "ftyp") { return "m4a" }
+        if text(0, "ID3") { return "mp3" }
+        if text(0, "RIFF") { return "wav" }
+        if text(0, "caff") { return "caf" }
+        if text(0, "FORM") { return "aiff" }
+        if text(0, "fLaC") { return "flac" }
+        if text(0, "OggS") { return "ogg" }
+        if b.count >= 2, b[0] == 0xFF, b[1] & 0xE0 == 0xE0 {
+            // طبقة 00 = AAC ‏(ADTS)، وغيرها MPEG audio
+            return b[1] & 0x06 == 0 ? "aac" : "mp3"
+        }
+        return nil
+    }
+
+    /// أول 29 ث أحادية القناة
+    private static func readHead(_ url: URL) throws -> ([Float], Double) {
+        guard let input = try? AVAudioFile(forReading: url) else { throw ImportError.unsupported }
         let format = input.processingFormat
+        let rate = format.sampleRate
         let channels = Int(format.channelCount)
+        let limit = Int(maxClipSeconds * rate)
         let chunk: AVAudioFrameCount = 16_384
-        while input.framePosition < input.length {
+        var head: [Float] = []
+        head.reserveCapacity(limit)
+        while head.count < limit {
             guard let buf = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: chunk) else { break }
-            let want = AVAudioFrameCount(min(Int64(chunk), input.length - input.framePosition))
-            try input.read(into: buf, frameCount: want)
-            let n = Int(buf.frameLength)
-            if n == 0 { break }
-            guard let out = AVAudioPCMBuffer(pcmFormat: mono, frameCapacity: AVAudioFrameCount(n)),
-                  let dst = out.floatChannelData?[0], let srcData = buf.floatChannelData else { break }
-            out.frameLength = AVAudioFrameCount(n)
+            // طول mp3 متغيّر المعدّل تقديري: خطأ القراءة عند النهاية يعني أن الملف انتهى
+            do { try input.read(into: buf, frameCount: chunk) } catch { break }
+            let n = min(Int(buf.frameLength), limit - head.count)
+            guard n > 0, let data = buf.floatChannelData else { break }
             for i in 0..<n {
                 var sum: Float = 0
-                for c in 0..<channels { sum += srcData[c][i] }
-                dst[i] = sum / Float(channels)
+                for c in 0..<channels { sum += data[c][i] }
+                head.append(sum / Float(channels))
             }
-            try body(out)
         }
+        guard !head.isEmpty else { throw ImportError.unsupported }
+        return (head, rate)
     }
 
     /// يتخطى الصمت في البداية، وينهي المقطع في منتصف آخر وقفة (≥ 300 م.ث) قبل 29 ث
@@ -135,9 +162,10 @@ enum AdhanImporter {
         return (start, max(end, min(s.count, start + win)))
     }
 
-    private static func writeClip(_ samples: [Float], rate: Double, mono: AVAudioFormat, to url: URL) throws {
-        guard let buf = AVAudioPCMBuffer(pcmFormat: mono, frameCapacity: AVAudioFrameCount(samples.count)),
-              let d = buf.floatChannelData?[0] else { throw ImportError.unreadable }
+    private static func writeClip(_ samples: [Float], rate: Double, to url: URL) throws {
+        guard let mono = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: rate, channels: 1, interleaved: false),
+              let buf = AVAudioPCMBuffer(pcmFormat: mono, frameCapacity: AVAudioFrameCount(samples.count)),
+              let d = buf.floatChannelData?[0] else { throw ImportError.unsupported }
         buf.frameLength = AVAudioFrameCount(samples.count)
         samples.withUnsafeBufferPointer { d.update(from: $0.baseAddress!, count: samples.count) }
 

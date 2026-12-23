@@ -65,10 +65,14 @@ struct AdhanVoice: Identifiable, Hashable {
 /// مكتبة الأصوات على الجهاز (مشتركة بين التطبيق والإضافات)
 enum AdhanLibrary {
     /// الأذان الكامل للأصوات الخاصة
-    static var fullFolder: URL? {
-        guard let base = AppGroup.container?.appendingPathComponent("Adhans", isDirectory: true) else { return nil }
-        try? FileManager.default.createDirectory(at: base, withIntermediateDirectories: true)
-        return base
+    static var fullFolder: URL? { AppGroup.directory(AppGroup.isShared ? "Adhans" : "Library/Adhans") }
+
+    /// الملف الكامل كما أضافه المستخدم (mp3 أو m4a أو غيرهما)
+    private static func fullFile(_ id: String) -> URL? {
+        guard let folder = fullFolder,
+              let files = try? FileManager.default.contentsOfDirectory(atPath: folder.path),
+              let name = files.first(where: { $0.hasPrefix(id + ".") }) else { return nil }
+        return folder.appendingPathComponent(name)
     }
 
     private static var namesURL: URL? { fullFolder?.appendingPathComponent("names.json") }
@@ -107,6 +111,8 @@ enum AdhanLibrary {
     }
 
     static func clipExists(_ id: String) -> Bool {
+        // بلا مجموعة مشتركة لا ترى الإضافة ملفات التطبيق: نثق بالاختيار (iOS يبحث في مجلد التطبيق)
+        if !AppGroup.isShared, !AppGroup.isApp { return true }
         guard let folder = AppGroup.soundsFolder else { return false }
         return FileManager.default.fileExists(atPath: folder.appendingPathComponent("\(id).caf").path)
     }
@@ -114,8 +120,7 @@ enum AdhanLibrary {
     /// الأذان الكامل للتشغيل داخل التطبيق (أو المقطع إن لم يوجد غيره)
     static func fullURL(_ v: AdhanVoice) -> URL? {
         if v.isBuiltin { return Bundle.main.url(forResource: v.id, withExtension: "m4a") }
-        if let full = fullFolder?.appendingPathComponent("\(v.id).m4a"),
-           FileManager.default.fileExists(atPath: full.path) { return full }
+        if let full = fullFile(v.id) { return full }
         return AppGroup.soundsFolder?.appendingPathComponent(v.clipFile)
     }
 
@@ -144,7 +149,7 @@ enum AdhanLibrary {
     static func delete(_ id: String) {
         guard id.hasPrefix("adhan-") else { return }
         if let f = AppGroup.soundsFolder { try? FileManager.default.removeItem(at: f.appendingPathComponent("\(id).caf")) }
-        if let f = fullFolder { try? FileManager.default.removeItem(at: f.appendingPathComponent("\(id).m4a")) }
+        if let f = fullFile(id) { try? FileManager.default.removeItem(at: f) }
         setName(nil, for: id)
     }
 }

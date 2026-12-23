@@ -2,17 +2,68 @@ import Foundation
 
 // MARK: - App Group
 
+/// المساحة المشتركة بين التطبيق والإضافات.
+/// أدوات التوقيع (مثل ESign) قد توقّع التطبيق بمجموعة أخرى موجودة في ملف التعريف، أو بلا مجموعة؛
+/// لذلك نأخذ أول مجموعة تعمل فعلاً، وإن لم توجد ينوب عنها `KeychainMirror`.
 enum AppGroup {
-    static let id: String =
+    static let configuredID: String =
         (Bundle.main.object(forInfoDictionaryKey: "AppGroupID") as? String) ?? "group.com.myprayer.shared"
-    static let defaults: UserDefaults = UserDefaults(suiteName: id) ?? .standard
-    static var container: URL? { FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: id) }
 
-    /// مجلد الأصوات المشترك: iOS يبحث فيه عن أصوات الإشعارات
-    static var soundsFolder: URL? {
-        guard let base = container?.appendingPathComponent("Library/Sounds", isDirectory: true) else { return nil }
-        try? FileManager.default.createDirectory(at: base, withIntermediateDirectories: true)
-        return base
+    /// المجموعة التي تعمل على هذا التوقيع (أو المكتوبة في المشروع إن لم تعمل أي مجموعة)
+    static let id: String = ([configuredID] + SigningProfile.appGroups).first { folder($0) != nil } ?? configuredID
+    static let container: URL? = folder(id)
+    /// هل المساحة مشتركة فعلاً؟
+    static var isShared: Bool { container != nil }
+    static let defaults: UserDefaults = UserDefaults(suiteName: id) ?? .standard
+
+    /// التطبيق نفسه (لا إضافة)
+    static let isApp = Bundle.main.bundleURL.pathExtension != "appex"
+
+    private static func folder(_ id: String) -> URL? {
+        FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: id)
+    }
+
+    /// مجلد الأصوات: iOS يبحث عن أصوات الإشعارات في المجموعة وفي مجلد التطبيق نفسه
+    static var soundsFolder: URL? { directory("Library/Sounds") }
+
+    /// مجلد في المجموعة، أو في مساحة التطبيق إن لم تعمل المجموعة
+    static func directory(_ path: String) -> URL? {
+        let base = container ?? URL(fileURLWithPath: NSHomeDirectory(), isDirectory: true)
+        let url = base.appendingPathComponent(path, isDirectory: true)
+        do {
+            try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
+            return url
+        } catch {
+            return nil
+        }
+    }
+}
+
+/// مجموعات التطبيقات المسموحة في ملف التعريف الذي وُقّع به التطبيق
+enum SigningProfile {
+    static let appGroups: [String] = {
+        let bundle = Bundle.main.bundleURL
+        var places = [bundle]
+        if bundle.pathExtension == "appex" {
+            places.append(bundle.deletingLastPathComponent().deletingLastPathComponent())
+        }
+        var found: [String] = []
+        for place in places {
+            guard let data = try? Data(contentsOf: place.appendingPathComponent("embedded.mobileprovision")) else { continue }
+            for g in groups(in: data) where !found.contains(g) { found.append(g) }
+        }
+        return found.sorted()
+    }()
+
+    /// الملف موقّع (CMS) وبداخله plist كنص عادي
+    static func groups(in data: Data) -> [String] {
+        guard let start = data.range(of: Data("<?xml".utf8)),
+              let end = data.range(of: Data("</plist>".utf8), in: start.lowerBound..<data.endIndex),
+              let plist = try? PropertyListSerialization.propertyList(
+                from: data.subdata(in: start.lowerBound..<end.upperBound), format: nil) as? [String: Any],
+              let ents = plist["Entitlements"] as? [String: Any],
+              let groups = ents["com.apple.security.application-groups"] as? [String] else { return [] }
+        return groups
     }
 }
 

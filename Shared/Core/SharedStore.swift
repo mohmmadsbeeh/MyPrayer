@@ -25,6 +25,80 @@ final class SharedStore {
         static let activeLock = "activeLock.v1"
         static let emergency = "emergency.v1"
         static let decodeFailures = "decodeFailures.v1"
+        static let widgetPing = "widgetPing.v1"
+        static let adopted = "adopted.v1"
+        static let mirrorSeeded = "mirrorSeeded.v1"
+
+        /// ما يجب أن تراه كل الإضافات
+        static let shared = [settings, log, mosque, selection, activeLock, emergency]
+    }
+
+    // MARK: التخزين الخام
+
+    /// مع مجموعة تعمل: المجموعة وحدها. بلا مجموعة: سلسلة المفاتيح، ثم النسخة المحلية.
+    private func raw(_ key: String) -> Data? {
+        if usesMirror, let d = KeychainMirror.read(key) { return d.isEmpty ? nil : d }
+        return defaults.data(forKey: key)
+    }
+
+    private func setRaw(_ data: Data?, _ key: String) {
+        if let data { defaults.set(data, forKey: key) } else { defaults.removeObject(forKey: key) }
+        // التطبيق يكتب النسخة دائماً: قد تعمل المجموعة عنده ولا تعمل عند إضافة
+        if AppGroup.isApp || usesMirror { KeychainMirror.write(data, key) }
+    }
+
+    /// إضافة ترى مجموعة بلا إعدادات: مجموعتها غير مجموعة التطبيق
+    private var usesMirror: Bool {
+        !AppGroup.isShared || (!AppGroup.isApp && defaults.data(forKey: Key.settings) == nil)
+    }
+
+    /// عند فتح التطبيق: ينقل بيانات محفوظة تحت توقيع سابق، ويجهّز النسخة للإضافات
+    func prepareSharing() {
+        guard AppGroup.isApp else { return }
+        if AppGroup.isShared {
+            let id = AppGroup.configuredID
+            let old = id == AppGroup.id ? nil : UserDefaults(suiteName: id)
+            let file = URL(fileURLWithPath: NSHomeDirectory()).appendingPathComponent("Library/Preferences/\(id).plist")
+            let plist = NSDictionary(contentsOf: file)
+            // مرة واحدة فقط: غياب القيمة لاحقاً يعني أنها حُذفت
+            let adopt = !defaults.bool(forKey: Key.adopted)
+            for key in Key.shared {
+                if adopt, key != Key.activeLock, defaults.data(forKey: key) == nil {
+                    let mirror = KeychainMirror.read(key).flatMap { $0.isEmpty ? nil : $0 }
+                    if let d = old?.data(forKey: key) ?? (plist?[key] as? Data) ?? mirror { defaults.set(d, forKey: key) }
+                }
+                let now = defaults.data(forKey: key)
+                if KeychainMirror.read(key) ?? Data() != now ?? Data() { KeychainMirror.write(now, key) }
+            }
+            defaults.set(true, forKey: Key.adopted)
+        } else if !defaults.bool(forKey: Key.mirrorSeeded) {
+            // أول مرة: بيانات التطبيق هي الصحيحة، وما كتبته الإضافات قبلها بلا أصل
+            for key in Key.shared {
+                if let d = defaults.data(forKey: key) { KeychainMirror.write(d, key) }
+            }
+            defaults.set(true, forKey: Key.mirrorSeeded)
+        }
+    }
+
+    // MARK: فحص الأداة
+
+    /// آخر مرة قرأت الأداة البيانات، وهل رأت الموقع (يظهر في الإعدادات)
+    struct WidgetPing: Codable {
+        var date: Date
+        var hasLocation: Bool
+    }
+
+    func recordWidgetPing(hasLocation: Bool) {
+        guard let d = try? encoder.encode(WidgetPing(date: Date(), hasLocation: hasLocation)) else { return }
+        defaults.set(d, forKey: Key.widgetPing)
+        KeychainMirror.write(d, Key.widgetPing)
+    }
+
+    var widgetPing: WidgetPing? {
+        [defaults.data(forKey: Key.widgetPing), KeychainMirror.read(Key.widgetPing)]
+            .compactMap { $0 }
+            .compactMap { try? decoder.decode(WidgetPing.self, from: $0) }
+            .max { $0.date < $1.date }
     }
 
     /// آخر قيمة مفكوكة لكل مفتاح مع بياناتها الخام: لا نفك JSON من جديد إن لم تتغيّر البيانات
@@ -33,7 +107,7 @@ final class SharedStore {
     private let cacheLock = NSLock()
 
     private func load<T: Decodable>(_ key: String) -> T? {
-        guard let data = defaults.data(forKey: key) else { return nil }
+        guard let data = raw(key) else { return nil }
         cacheLock.lock()
         if let hit = cache[key], hit.data == data, let value = hit.value as? T {
             cacheLock.unlock()
@@ -59,9 +133,9 @@ final class SharedStore {
 
     private func save<T: Encodable>(_ value: T?, _ key: String) {
         if let value, let data = try? encoder.encode(value) {
-            defaults.set(data, forKey: key)
+            setRaw(data, key)
         } else {
-            defaults.removeObject(forKey: key)
+            setRaw(nil, key)
         }
     }
 
@@ -156,9 +230,8 @@ final class SharedStore {
 
     /// حذف كل البيانات والعودة لشاشة البداية
     func eraseAll() {
-        for key in [Key.settings, Key.log, Key.mosque, Key.selection, Key.activeLock, Key.emergency, Key.decodeFailures] {
-            defaults.removeObject(forKey: key)
-        }
+        for key in Key.shared { setRaw(nil, key) }
+        defaults.removeObject(forKey: Key.decodeFailures)
         for folder in [AppGroup.soundsFolder, AdhanLibrary.fullFolder].compactMap({ $0 }) {
             try? FileManager.default.removeItem(at: folder)
         }

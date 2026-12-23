@@ -2,8 +2,8 @@ import ManagedSettings
 import ManagedSettingsUI
 import UIKit
 
-/// الشاشة التي تظهر عند فتح تطبيق مقفل: أيقونة صلاتي، العنوان، ثم زرّا
-/// «صلّيت» و«إلغاء».
+/// الشاشة التي تظهر عند فتح تطبيق مقفل: خلفية بلون سماء الصلاة، صورة سمائها، العنوان،
+/// ثم زرّا «صلّيت» (ورقي) و«إلغاء».
 class ShieldConfigurationExtension: ShieldConfigurationDataSource {
     override func configuration(shielding application: Application) -> ShieldConfiguration { make() }
 
@@ -26,14 +26,16 @@ class ShieldConfigurationExtension: ShieldConfigurationDataSource {
             subtitle = String(localized: "حان وقت الصلاة. صلِّ ثم سجّل صلاتك لتُفتح التطبيقات.")
         }
 
+        // خلفية بلون سماء الصلاة، ومكان الأيقونة صورة سمائها
+        let sky = lock.flatMap { SkyImage.render(.preset(for: $0.salah)) }
         return ShieldConfiguration(
             backgroundBlurStyle: nil,
-            backgroundColor: Theme.uiShield,
-            icon: UIImage(named: "ShieldIcon"),
+            backgroundColor: lock.map { Theme.uiShield($0.salah) } ?? Theme.uiShield,
+            icon: sky ?? UIImage(named: "ShieldIcon"),
             title: .init(text: String(localized: "مقفل بواسطة صلاتي"), color: .white),
-            subtitle: .init(text: subtitle, color: Theme.uiShieldText),
-            primaryButtonLabel: .init(text: String(localized: "صلّيت"), color: .white),
-            primaryButtonBackgroundColor: Theme.uiShieldButton,
+            subtitle: .init(text: subtitle, color: UIColor.white.withAlphaComponent(0.92)),
+            primaryButtonLabel: .init(text: String(localized: "صلّيت"), color: Theme.uiCharcoal),
+            primaryButtonBackgroundColor: Theme.uiPaper,
             secondaryButtonLabel: .init(text: String(localized: "إلغاء"), color: .white)
         )
     }

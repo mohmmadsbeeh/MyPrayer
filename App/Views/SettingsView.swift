@@ -218,6 +218,9 @@ struct SettingsView: View {
     private var aboutSection: some View {
         Section {
             LabeledContent("الإصدار", value: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "")
+            LabeledContent("مشاركة البيانات", value: AppGroup.isShared ? String(localized: "مجموعة التطبيق")
+                                                                       : String(localized: "سلسلة المفاتيح"))
+            LabeledContent("آخر قراءة من الأداة", value: widgetStatus)
             if !model.diagnostics.isEmpty {
                 DisclosureGroup("سجل الأخطاء") {
                     ForEach(model.diagnostics, id: \.self) { Text($0).font(.caption2.monospaced()) }
@@ -229,6 +232,13 @@ struct SettingsView: View {
     }
 
     // MARK: Helpers
+
+    /// يبيّن إن كانت الأداة على الشاشة الرئيسية ترى بيانات التطبيق
+    private var widgetStatus: String {
+        guard let ping = SharedStore.shared.widgetPing else { return String(localized: "لا يوجد") }
+        let time = Format.time(ping.date)
+        return ping.hasLocation ? String(localized: "\(time) · الموقع موجود") : String(localized: "\(time) · بلا موقع")
+    }
 
     private func openSettings() {
         if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }

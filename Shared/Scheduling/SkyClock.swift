@@ -128,42 +128,9 @@ final class SkyClock {
         return now.timeIntervalSince(from) / span
     }
 
-    static func wrap(_ h: Double) -> Double { ((h.truncatingRemainder(dividingBy: 24)) + 24).truncatingRemainder(dividingBy: 24) }
-
-    /// 1 ليلاً، 0 نهاراً، وتدرّج بين المغرب والعشاء وبين الفجر والشروق
-    static func night(_ hour: Double) -> Double {
-        let h = wrap(hour)
-        if h >= 20.4 || h <= 4.4 { return 1 }
-        if h > 19, h < 20.4 { return (h - 19) / 1.4 }
-        if h > 4.4, h < 5.9 { return 1 - (h - 4.4) / 1.5 }
-        return 0
-    }
-
-    /// إطارات اللون: [ساعة، أعلى، وسط، أفق]
-    static let keys: [(Double, UInt32, UInt32, UInt32)] = [
-        (0, 0x050816, 0x0A1030, 0x161C3C),
-        (4.6, 0x0A1230, 0x1F2A5A, 0x463C6C),
-        (5.5, 0x1C2C5E, 0x6B5B8E, 0xE58E62),
-        (6.5, 0x3D6AA8, 0x9FB6D6, 0xF6C08A),
-        (9, 0x3F84C6, 0x86BCE6, 0xCFE6F5),
-        (13, 0x2C7CC8, 0x6FB2E8, 0xBFE0F6),
-        (15.8, 0x3A7FBE, 0x8DBFE2, 0xEFD8A8),
-        (17.8, 0x3D5F9A, 0xC08A7A, 0xF3A55C),
-        (18.8, 0x2A2F66, 0xA24F6A, 0xF07A45),
-        (19.6, 0x141A44, 0x3C2F63, 0x7A4060),
-        (20.5, 0x070C24, 0x0F1638, 0x1C2448),
-        (24, 0x050816, 0x0A1030, 0x161C3C),
-    ]
-
-    static func colors(_ hour: Double) -> [SkyRGB] {
-        let h = wrap(hour)
-        var i = 0
-        while i < keys.count - 2, keys[i + 1].0 < h { i += 1 }
-        let a = keys[i], b = keys[i + 1]
-        var t = (h - a.0) / (b.0 - a.0)
-        t = t * t * (3 - 2 * t)
-        return [SkyRGB(a.1).mix(SkyRGB(b.1), t), SkyRGB(a.2).mix(SkyRGB(b.2), t), SkyRGB(a.3).mix(SkyRGB(b.3), t)]
-    }
+    static func wrap(_ h: Double) -> Double { SkyPalette.wrap(h) }
+    static func night(_ hour: Double) -> Double { SkyPalette.night(hour) }
+    static func colors(_ hour: Double) -> [SkyRGB] { SkyPalette.colors(hour) }
 
     private static func mid(_ a: Date, _ b: Date) -> Date { a.addingTimeInterval(b.timeIntervalSince(a) / 2) }
 }
