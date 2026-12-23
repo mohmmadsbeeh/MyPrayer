@@ -41,30 +41,45 @@ struct HoldButton: View {
     }
 }
 
-/// قسم بلا بطاقة: خط رفيع في الأعلى فقط (الشكل A)
+/// بطاقة
 struct Card<Content: View>: View {
     @ViewBuilder var content: Content
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) { content }
-            .padding(.vertical, 16)
+            .padding(16)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .overlay(alignment: .top) { Rectangle().fill(Theme.hairline).frame(height: 1) }
+            .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.cardCorner))
     }
 }
 
 extension View {
+    /// عنوان تبويب كبير ثابت في الأعلى (شريط النظام يترك مكانه فارغاً على iOS 26)
+    func rootTitle(_ title: LocalizedStringKey) -> some View {
+        toolbar(.hidden, for: .navigationBar)
+            .safeAreaInset(edge: .top, spacing: 0) {
+                Text(title)
+                    .font(.app(size: 30, .bold))
+                    .foregroundStyle(Theme.paper)
+                    .accessibilityAddTraits(.isHeader)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, 20)
+                    .padding(.vertical, 8)
+                    .background(Theme.background.ignoresSafeArea(edges: .top))
+            }
+    }
+
     /// خلفية داكنة موحّدة للقوائم والنماذج
     func themedList() -> some View {
-        listStyle(.plain)
+        listStyle(.insetGrouped)
             .scrollContentBackground(.hidden)
             .background(Theme.background)
             .environment(\.defaultMinListRowHeight, 50)
     }
 
-    /// صفوف بلا بطاقات: نفس لون الخلفية مع خط رفيع بينها
+    /// صفوف داخل بطاقات
     func themedRows() -> some View {
-        listRowBackground(Theme.background)
+        listRowBackground(Theme.card)
             .listRowSeparatorTint(Theme.hairline)
     }
 }

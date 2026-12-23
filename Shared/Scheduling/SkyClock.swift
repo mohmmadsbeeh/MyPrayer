@@ -101,7 +101,7 @@ final class SkyClock {
 
         let c = colors(h)
         return SkyState(top: c[0], mid: c[1], horizon: c[2], night: n,
-                        sun: sun, moon: moon, lit: max(n, night(h - 0.6) * 0.6))
+                        sun: sun, moon: moon, lit: max(n, night(h - 0.6) * 0.6), warm: SkyPalette.warm(h))
     }
 
     /// الساعة على مقياس السماء (قد تكون خارج 0...24؛ تُلفّ عند التلوين)

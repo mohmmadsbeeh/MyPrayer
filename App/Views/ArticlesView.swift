@@ -32,6 +32,7 @@ struct ArticlesView: View {
         }
         .themedList()
         .navigationTitle("مقالات")
+        .navigationBarTitleDisplayMode(.inline)
     }
 }
 

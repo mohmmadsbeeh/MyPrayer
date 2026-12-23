@@ -27,7 +27,8 @@ struct SettingsView: View {
             .themedRows()
 }
         .themedList()
-        .navigationTitle("الإعدادات")
+        .navigationTitle("أوقات الصلاة والتنبيهات")
+        .navigationBarTitleDisplayMode(.inline)
         .sheet(isPresented: $showCity) { CitySearchView() }
         .sheet(item: $alertFor) { s in AlertSheet(salah: s) }
         .fileImporter(isPresented: $showBackupImporter, allowedContentTypes: [.json]) { result in

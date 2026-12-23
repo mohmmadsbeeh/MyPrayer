@@ -17,9 +17,9 @@ enum AlertKind: String, Codable, CaseIterable, Identifiable {
 
     var symbol: String {
         switch self {
-        case .adhan: return "speaker.wave.2"
-        case .tone: return "bell"
-        case .silent: return "speaker.slash"
+        case .adhan: return "speaker.wave.2.fill"
+        case .tone: return "bell.fill"
+        case .silent: return "speaker.slash.fill"
         }
     }
 }

@@ -77,6 +77,8 @@ struct QiblaView: View {
                         .offset(y: -100)
                         .rotationEffect(.degrees(relative ?? q))
                 }
+                // في الواجهة العربية يعكس SwiftUI اتجاه الدوران، فيشير السهم إلى الجهة المقابلة
+                .environment(\.layoutDirection, .leftToRight)
                 .accessibilityElement()
                 .accessibilityLabel(Text(isAligned ? "أنت متجه إلى القبلة" : "اتجاه القبلة"))
 
@@ -104,6 +106,7 @@ struct QiblaView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Theme.background)
         .navigationTitle("القبلة")
+        .navigationBarTitleDisplayMode(.inline)
         .onAppear { compass.start() }
         .onDisappear { compass.stop() }
         .onChange(of: isAligned) { _, now in

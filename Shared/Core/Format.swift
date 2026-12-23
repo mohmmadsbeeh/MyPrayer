@@ -38,6 +38,13 @@ enum Format {
         return time(d)
     }
 
+    /// «2 س 15 د» بلغة الواجهة
+    static func remaining(_ seconds: TimeInterval) -> String {
+        let minutes = max(1, Int((seconds / 60).rounded(.up)))
+        return Duration.seconds(minutes * 60)
+            .formatted(.units(allowed: [.hours, .minutes], width: .abbreviated).locale(locale))
+    }
+
     static func number(_ n: Int) -> String {
         let f = NumberFormatter()
         f.locale = locale

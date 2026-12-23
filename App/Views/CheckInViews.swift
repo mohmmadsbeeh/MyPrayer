@@ -26,7 +26,7 @@ struct PrayerTimeScreen: View {
                     .transition(.opacity)
             } else {
                 // السماء كاملة: العنوان في السماء، والأزرار على الأرض تحت المسجد
-                SkyView(horizon: 0.6)
+                SkyView(horizon: 0.58, text: .center, shade: 0.4)
                     .ignoresSafeArea()
                     .transition(.opacity)
                 VStack(spacing: 0) {
@@ -354,8 +354,8 @@ struct CheckInSheet: View {
         .padding(20)
         .foregroundStyle(Theme.paper)
         .presentationDetents([.height(320)])
-        .presentationBackground(Theme.charcoal)
-        .presentationCornerRadius(12)
+        .presentationBackground(Theme.card)
+        .presentationCornerRadius(28)
     }
 
     private func log(_ place: PrayedWhere) {
@@ -394,7 +394,7 @@ struct UndoBar: View {
                     .frame(minHeight: 44)
             }
             .padding(.horizontal, 18)
-            .background(Color(white: 0.16), in: RoundedRectangle(cornerRadius: Theme.corner))
+            .background(Theme.cardAlt, in: RoundedRectangle(cornerRadius: Theme.corner))
             .overlay(RoundedRectangle(cornerRadius: Theme.corner).stroke(Theme.outline, lineWidth: 1))
             .foregroundStyle(Theme.paper)
             .transition(.opacity)
@@ -419,8 +419,8 @@ struct FlatButtonStyle: ButtonStyle {
             .frame(minHeight: kind == .primary ? 52 : 46)
             .background {
                 switch kind {
-                case .primary: RoundedRectangle(cornerRadius: Theme.corner).fill(Theme.paper)
-                case .danger: RoundedRectangle(cornerRadius: Theme.corner).fill(Theme.alarm)
+                case .primary: RoundedRectangle(cornerRadius: Theme.corner).fill(Theme.mint)
+                case .danger: RoundedRectangle(cornerRadius: Theme.corner).fill(Theme.danger)
                 case .outline: RoundedRectangle(cornerRadius: Theme.corner).stroke(Theme.outline, lineWidth: 1)
                 }
             }

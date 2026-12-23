@@ -133,6 +133,7 @@ struct HijriCalendarView: View {
 }
         .themedList()
         .navigationTitle("التقويم الهجري")
+        .navigationBarTitleDisplayMode(.inline)
     }
 
     private func dayCell(_ hd: Int, _ g: Date, _ event: HijriEvent?) -> some View {

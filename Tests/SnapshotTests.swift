@@ -1,0 +1,106 @@
+import SwiftUI
+import XCTest
+@testable import MyPrayer
+
+/// صور للشاشات لمراجعة الشكل (لا يوجد Mac عندنا): تُحفظ في /tmp/snapshots وتُرفع من CI.
+/// تعمل وحدها مع ‎-testLanguage ar‎ ولا تفحص شيئاً غير أن الشاشات تُرسم.
+@MainActor
+final class SnapshotTests: XCTestCase {
+    private let folder = URL(fileURLWithPath: "/tmp/snapshots", isDirectory: true)
+
+    override func setUp() async throws {
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let store = SharedStore.shared
+        var s = PrayerTimesTests.settings()
+        s.onboarded = true
+        s.manualLocation = true
+        s.placeName = "القاهرة"
+        store.settings = s
+        var log = PrayerLog()
+        let today = DayKey.calendar.startOfDay(for: Date())
+        for back in 1...9 {
+            guard let d = DayKey.calendar.date(byAdding: .day, value: -back, to: today) else { continue }
+            for p in Salah.allCases { log.mark(p, day: DayKey.of(d), at: back % 3 == 0 ? .mosque : .home) }
+        }
+        log.mark(.fajr, day: DayKey.of(today), at: .home)
+        store.log = log
+    }
+
+    override func tearDown() async throws { SharedStore.shared.eraseAll() }
+
+    private func save(_ image: UIImage?, _ name: String) throws {
+        try XCTUnwrap(image?.pngData()).write(to: folder.appendingPathComponent("\(name).png"))
+    }
+
+    private func shoot<V: View>(_ view: V, _ name: String, wait: Double = 2.5) async throws {
+        let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let window = UIWindow(windowScene: scene)
+        window.overrideUserInterfaceStyle = .dark
+        window.rootViewController = UIHostingController(
+            rootView: view
+                .environment(AppModel())
+                .environment(LocationProvider())
+                .environment(\.layoutDirection, .rightToLeft)
+                .environment(\.locale, Locale(identifier: "ar"))
+                .preferredColorScheme(.dark)
+                .font(.app())
+                .tint(Theme.brand))
+        window.makeKeyAndVisible()
+        try await Task.sleep(for: .seconds(wait))
+        // CI يلتقط الشاشة الحقيقية (drawHierarchy لا يرسم شريط التنقل)؛ وإلا نرسمها هنا
+        let want = folder.appendingPathComponent("\(name).want")
+        try Data().write(to: want)
+        for _ in 0..<160 where FileManager.default.fileExists(atPath: want.path) { try await Task.sleep(for: .milliseconds(250)) }
+        if !FileManager.default.fileExists(atPath: want.path) { window.isHidden = true; return }
+        try? FileManager.default.removeItem(at: want)
+        let image = UIGraphicsImageRenderer(bounds: window.bounds).image { _ in
+            window.drawHierarchy(in: window.bounds, afterScreenUpdates: true)
+        }
+        window.isHidden = true
+        try save(image, name)
+    }
+
+    func testScreens() async throws {
+        try await shoot(MainTabs(), "1-today")
+        try await shoot(StatsView(), "2-stats")
+        try await shoot(LockView(), "3-lock")
+        try await shoot(SettingsHome(), "4-settings")
+        try await shoot(PrayerTimeScreen(lock: ActiveLock(salah: .asr, day: DayKey.of(Date()), since: Date(), isTest: false)) {},
+                        "5-prayer")
+        try await shoot(AlertSheet(salah: .fajr).background(Theme.card), "6-alert")
+        try await shoot(CheckInSheet(target: MarkTarget(salah: .asr, day: DayKey.of(Date()), isLate: false))
+            .background(Theme.card), "7-checkin")
+        try await shoot(Pushed { SettingsView() }, "8-pushed-settings")
+        try await shoot(Pushed { QiblaView() }, "9-pushed-qibla")
+    }
+
+    /// رأس الشاشة وشريط الأداة وصورة الحجب في كل صلاة
+    func testScenes() throws {
+        for s in Salah.allCases {
+            let header = Canvas { ctx, size in
+                SkyPainter.draw(&ctx, size: size, state: .preset(for: s), horizonY: Double(size.height) - 104, time: 3,
+                                flip: true, tree: 0.9, text: .side, shade: 0.5)
+            }.frame(width: 393, height: 370)
+            let band = Canvas { ctx, size in
+                SkyPainter.draw(&ctx, size: size, state: .preset(for: s), horizonY: Double(size.height) * 0.84, time: 3,
+                                flip: true, shade: 0.35)
+            }.frame(width: 360, height: 64).clipped()
+            let r = ImageRenderer(content: VStack(spacing: 8) { header; band })
+            r.scale = 2
+            try save(r.uiImage, "scene-\(s.rawValue)")
+            try save(SkyImage.render(.preset(for: s)), "shield-\(s.rawValue)")
+        }
+    }
+}
+
+/// شاشة داخلية كما تظهر بعد الدخول إليها (زر الرجوع والعنوان)
+private struct Pushed<Content: View>: View {
+    @ViewBuilder var content: Content
+    @State private var path = [1]
+
+    var body: some View {
+        NavigationStack(path: $path) {
+            Theme.background.rootTitle("الإعدادات").navigationDestination(for: Int.self) { _ in content }
+        }
+    }
+}
