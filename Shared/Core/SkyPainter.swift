@@ -216,7 +216,7 @@ enum SkyPainter {
             land.scaleBy(x: -1, y: 1)
         }
         drawLand(&land, w: w, h: h, base: hy, u: u, s: s, t: t, tree: tree)
-        drawLife(&ctx, w: w, base: hy, u: u, s: s, t: t, flip: flip, lower: text == .center ? 0.2 : 0)
+        drawLife(&ctx, w: w, base: hy, u: u, s: s, t: t, flip: flip, lower: text == .center ? 0.27 : 0)
 
         // تذوب الأرض في خلفية التطبيق
         let from = hy + 0.04 * u, to = min(h, hy + 0.2 * u)

@@ -274,5 +274,6 @@ struct SoundCreditsView: View {
         }
         .themedList()
         .navigationTitle("حقوق الأصوات")
+        .navigationBarTitleDisplayMode(.inline)
     }
 }
