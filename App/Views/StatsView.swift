@@ -10,7 +10,7 @@ struct StatsView: View {
             ScrollView {
                 VStack(spacing: 16) {
                     LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12) {
-                        stat(Format.number(model.currentStreak), "السلسلة الحالية", "checkmark.circle", Theme.brand)
+                        stat(Format.number(model.currentStreak), "السلسلة الحالية", "flame.fill", Theme.flameTop)
                         stat(Format.number(model.bestStreak), "أفضل سلسلة", "trophy.fill", Theme.gold)
                         stat(Format.number(model.count(.mosque, days: 30)), "في المسجد (٣٠ يوم)", "building.columns.fill", Theme.brand)
                         stat(Format.number(model.count(.late, days: 30)), "قضاء (٣٠ يوم)", "clock.badge.checkmark.fill", .purple)
@@ -22,7 +22,7 @@ struct StatsView: View {
                             BarMark(x: .value("اليوم", d, unit: .day),
                                     y: .value("الصلوات", model.count(on: d)))
                                 .foregroundStyle(model.count(on: d) == 5 ? Theme.brand : Theme.gold)
-                                .cornerRadius(1)
+                                .cornerRadius(6)
                         }
                         .chartYScale(domain: 0...5)
                         .chartXAxis {
@@ -82,7 +82,7 @@ struct StatsView: View {
                         }
                     }
                 }
-                .padding()
+                .padding(16)
             }
             .background(Theme.background)
             .navigationTitle("الإحصائيات")
@@ -98,7 +98,7 @@ struct StatsView: View {
         .frame(maxWidth: .infinity)
         .padding(.vertical, 14)
         .background(Theme.card)
-        .clipShape(RoundedRectangle(cornerRadius: Theme.corner))
+        .clipShape(RoundedRectangle(cornerRadius: 18))
         .accessibilityElement(children: .combine)
     }
 }
@@ -159,7 +159,7 @@ private struct MonthGrid: View {
     private func cell(_ d: Date) -> some View {
         let c = model.count(on: d)
         let future = d > Date()
-        return RoundedRectangle(cornerRadius: 2)
+        return RoundedRectangle(cornerRadius: 9)
             .fill(c == 0 ? Color(.tertiarySystemFill) : Theme.brand.opacity(0.2 + Double(c) * 0.16))
             .opacity(future ? 0.4 : 1)
             .overlay(alignment: .topTrailing) {

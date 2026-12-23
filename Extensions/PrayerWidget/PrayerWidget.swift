@@ -80,16 +80,16 @@ struct PrayerProvider: TimelineProvider {
 
 // MARK: - Pieces
 
-/// شريط سماء ثابت بمسجد ظلي في الوسط
+/// مشهد الوقت الحالي، ثابت
 private struct SkyBand: View {
+    @Environment(\.layoutDirection) private var direction
     let state: SkyState
-    var horizon = 0.9
+    var horizon = 0.84
 
     var body: some View {
         Canvas { ctx, size in
-            let w = Double(size.width), h = Double(size.height)
-            SkyPainter.draw(&ctx, size: size, state: state, horizonY: h * horizon, time: 0,
-                            mosqueScale: min(1, h * 2.2 / max(w, 1)), mosqueX: w * 0.5)
+            SkyPainter.draw(&ctx, size: size, state: state, horizonY: Double(size.height) * horizon, time: 3,
+                            flip: direction == .rightToLeft, shade: 0.35)
         }
         // Canvas لا يقصّ وحده: بدونه تنزل الغيوم ووهج الشمس تحت الشريط
         .clipped()
@@ -108,7 +108,7 @@ private struct Mark: View {
             } else if missed {
                 Circle().stroke(Theme.paperMute, style: StrokeStyle(lineWidth: 1.2, dash: [2, 2]))
             } else {
-                Circle().stroke(Theme.outline, lineWidth: 1.2)
+                Circle().stroke(Theme.ring, lineWidth: 1.2)
             }
         }
         .frame(width: 12, height: 12)
@@ -213,14 +213,14 @@ struct PrayerWidgetView: View {
                             Text(Format.shortTime(day.time(s)))
                                 .font(.app(.footnote))
                                 .monospacedDigit()
-                                .foregroundStyle(cur ? Theme.paper : Theme.paperMute)
+                                .foregroundStyle(cur ? Theme.mint : Theme.paperMute)
                             Mark(prayed: entry.prayed[s], missed: entry.missed.contains(s))
                                 .padding(.top, 2)
                         }
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 6)
                         .overlay(alignment: .bottom) {
-                            if cur { Rectangle().fill(Theme.mosqueGreen).frame(height: 2) }
+                            if cur { Capsule().fill(Theme.mint).frame(width: 28, height: 3) }
                         }
                     }
                 }
@@ -237,7 +237,7 @@ struct PrayerWidgetView: View {
     private var large: some View {
         VStack(alignment: .leading, spacing: 0) {
             ZStack(alignment: .bottomLeading) {
-                SkyBand(state: entry.sky, horizon: 0.92)
+                SkyBand(state: entry.sky, horizon: 0.86)
                 VStack(alignment: .leading, spacing: 0) {
                     HStack {
                         Text(Format.gregorian(entry.date))
@@ -269,12 +269,12 @@ struct PrayerWidgetView: View {
                             Text(Format.time(day.time(s)))
                                 .font(.app(.body, .medium))
                                 .monospacedDigit()
-                                .foregroundStyle(cur ? Theme.paper : Theme.paperMute)
+                                .foregroundStyle(cur ? Theme.mint : Theme.paperMute)
                         }
                         .frame(maxHeight: .infinity)
                         .padding(.leading, 8)
                         .overlay(alignment: .leading) {
-                            if cur { Rectangle().fill(Theme.mosqueGreen).frame(width: 2) }
+                            if cur { Capsule().fill(Theme.mint).frame(width: 3).padding(.vertical, 6) }
                         }
                         .overlay(alignment: .bottom) { Rectangle().fill(Theme.hairline).frame(height: 1) }
                     }
@@ -380,7 +380,7 @@ private struct CheckInLink: View {
                     .font(.app(.callout, .bold))
                     .foregroundStyle(Theme.charcoal)
                     .frame(maxWidth: .infinity, minHeight: 40)
-                    .background(Theme.paper, in: RoundedRectangle(cornerRadius: Theme.corner))
+                    .background(Theme.mint, in: RoundedRectangle(cornerRadius: Theme.corner))
             }
         }
     }

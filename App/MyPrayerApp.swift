@@ -252,13 +252,13 @@ struct MainTabs: View {
             }
             .padding(.bottom, 8)
         }
-        .safeAreaInset(edge: .bottom, spacing: 0) { FlatTabBar(selection: $tab) }
+        .safeAreaInset(edge: .bottom, spacing: 0) { TabPill(selection: $tab) }
         .ignoresSafeArea(.keyboard)
     }
 }
 
-/// شريط تبويبات مسطّح بخط رفيع (الشكل A)
-struct FlatTabBar: View {
+/// شريط تبويبات عائم؛ التبويب المختار داخل كبسولة
+struct TabPill: View {
     @Binding var selection: AppTab
 
     var body: some View {
@@ -267,20 +267,31 @@ struct FlatTabBar: View {
                 let on = t == selection
                 Button { selection = t } label: {
                     VStack(spacing: 3) {
-                        Image(systemName: t.icon).font(.system(size: 18, weight: on ? .semibold : .regular))
-                        Text(t.title).font(.app(.caption, on ? .semibold : .regular))
+                        Image(systemName: t.icon).font(.system(size: 19, weight: .medium)).frame(height: 24)
+                        Text(t.title).font(.app(.caption, on ? .semibold : .regular)).lineLimit(1).minimumScaleFactor(0.8)
                     }
-                    .foregroundStyle(on ? Theme.paper : Theme.paperMute)
-                    .frame(maxWidth: .infinity, minHeight: 50)
-                    .contentShape(Rectangle())
+                    .foregroundStyle(on ? Theme.mint : Theme.paperMute)
+                    .frame(maxWidth: .infinity, minHeight: 56)
+                    .background { if on { Capsule().fill(Theme.mintSoft) } }
+                    .contentShape(Capsule())
                 }
                 .buttonStyle(.plain)
                 .accessibilityAddTraits(on ? .isSelected : [])
             }
         }
-        .padding(.top, 6)
-        .background(Theme.background)
-        .overlay(alignment: .top) { Rectangle().fill(Theme.hairline).frame(height: 1) }
+        .padding(5)
+        .background(Theme.card.opacity(0.97), in: Capsule())
+        .overlay(Capsule().stroke(Theme.outline, lineWidth: 1))
+        .shadow(color: .black.opacity(0.35), radius: 14, y: 6)
+        .padding(.horizontal, 16)
+        .padding(.top, 8)
+        .padding(.bottom, 2)
+        // المحتوى يتلاشى خلف الشريط
+        .background {
+            LinearGradient(colors: [Theme.background.opacity(0), Theme.background.opacity(0.9)], startPoint: .top, endPoint: .bottom)
+                .ignoresSafeArea()
+                .allowsHitTesting(false)
+        }
         .sensoryFeedback(.selection, trigger: selection)
     }
 }
@@ -318,9 +329,9 @@ struct SettingsHome: View {
         HStack(spacing: 14) {
             Image(systemName: icon)
                 .font(.system(size: 15, weight: .semibold))
-                .foregroundStyle(Theme.brand)
+                .foregroundStyle(Theme.mint)
                 .frame(width: 34, height: 34)
-                .overlay(RoundedRectangle(cornerRadius: Theme.corner).stroke(Theme.hairline, lineWidth: 1))
+                .background(Theme.mintSoft, in: RoundedRectangle(cornerRadius: 11))
             VStack(alignment: .leading, spacing: 1) {
                 Text(title).font(.app(.body, .medium))
                 if let detail, !detail.isEmpty {

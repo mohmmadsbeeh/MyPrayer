@@ -38,7 +38,7 @@ struct AlertSheet: View {
                                 .font(.app(.callout, alert.kind == k ? .semibold : .regular))
                                 .frame(maxWidth: .infinity, minHeight: 44)
                                 .foregroundStyle(alert.kind == k ? Theme.charcoal : Theme.paper)
-                                .background(alert.kind == k ? Theme.paper : .clear)
+                                .background(alert.kind == k ? Theme.mint : .clear)
                                 .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
@@ -62,8 +62,8 @@ struct AlertSheet: View {
         .scrollIndicators(.hidden)
         .foregroundStyle(Theme.paper)
         .presentationDetents([.medium, .large])
-        .presentationBackground(Theme.charcoal)
-        .presentationCornerRadius(12)
+        .presentationBackground(Theme.card)
+        .presentationCornerRadius(28)
         .onDisappear { if player.isPreview { player.stop() } }
         // كل ملف قابل للاختيار: بعض التطبيقات لا تعرّف ملفات mp3 كصوت فتظهر رمادية؛ نفحص المحتوى بعدها
         .fileImporter(isPresented: $showImporter, allowedContentTypes: [.audio, .audiovisualContent, .data]) { result in
@@ -242,7 +242,7 @@ struct AdhanBar: View {
                     .frame(minWidth: 44, minHeight: 44)
             }
             .padding(.horizontal, 16)
-            .background(Color(white: 0.16), in: RoundedRectangle(cornerRadius: Theme.corner))
+            .background(Theme.cardAlt, in: RoundedRectangle(cornerRadius: Theme.corner))
             .overlay(RoundedRectangle(cornerRadius: Theme.corner).stroke(Theme.outline, lineWidth: 1))
             .foregroundStyle(Theme.paper)
             .padding(.horizontal, 16)

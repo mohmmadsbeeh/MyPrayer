@@ -41,30 +41,30 @@ struct HoldButton: View {
     }
 }
 
-/// قسم بلا بطاقة: خط رفيع في الأعلى فقط (الشكل A)
+/// بطاقة
 struct Card<Content: View>: View {
     @ViewBuilder var content: Content
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) { content }
-            .padding(.vertical, 16)
+            .padding(16)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .overlay(alignment: .top) { Rectangle().fill(Theme.hairline).frame(height: 1) }
+            .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.cardCorner))
     }
 }
 
 extension View {
     /// خلفية داكنة موحّدة للقوائم والنماذج
     func themedList() -> some View {
-        listStyle(.plain)
+        listStyle(.insetGrouped)
             .scrollContentBackground(.hidden)
             .background(Theme.background)
             .environment(\.defaultMinListRowHeight, 50)
     }
 
-    /// صفوف بلا بطاقات: نفس لون الخلفية مع خط رفيع بينها
+    /// صفوف داخل بطاقات
     func themedRows() -> some View {
-        listRowBackground(Theme.background)
+        listRowBackground(Theme.card)
             .listRowSeparatorTint(Theme.hairline)
     }
 }
