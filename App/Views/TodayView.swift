@@ -33,7 +33,7 @@ struct TodayView: View {
                             .padding(.horizontal, 16)
                             .padding(.top, geo.safeAreaInsets.top)
                             .padding(.bottom, 14)
-                            .background { SkyView(ground: Self.ground, tree: 0.9, shade: 0.5) }
+                            .background { SkyView(ground: Self.ground, tree: 0.9, text: .side, shade: 0.5) }
 
                             VStack(spacing: 12) {
                                 if model.screenTimeRevoked { ScreenTimeRevokedBanner() }

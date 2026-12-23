@@ -26,7 +26,7 @@ struct PrayerTimeScreen: View {
                     .transition(.opacity)
             } else {
                 // السماء كاملة: العنوان في السماء، والأزرار على الأرض تحت المسجد
-                SkyView(horizon: 0.58)
+                SkyView(horizon: 0.58, text: .center, shade: 0.4)
                     .ignoresSafeArea()
                     .transition(.opacity)
                 VStack(spacing: 0) {

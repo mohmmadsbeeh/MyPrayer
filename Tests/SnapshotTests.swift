@@ -47,6 +47,12 @@ final class SnapshotTests: XCTestCase {
                 .tint(Theme.brand))
         window.makeKeyAndVisible()
         try await Task.sleep(for: .seconds(wait))
+        // CI يلتقط الشاشة الحقيقية (drawHierarchy لا يرسم شريط التنقل)؛ وإلا نرسمها هنا
+        let want = folder.appendingPathComponent("\(name).want")
+        try Data().write(to: want)
+        for _ in 0..<40 where FileManager.default.fileExists(atPath: want.path) { try await Task.sleep(for: .milliseconds(250)) }
+        if !FileManager.default.fileExists(atPath: want.path) { window.isHidden = true; return }
+        try? FileManager.default.removeItem(at: want)
         let image = UIGraphicsImageRenderer(bounds: window.bounds).image { _ in
             window.drawHierarchy(in: window.bounds, afterScreenUpdates: true)
         }
@@ -71,12 +77,12 @@ final class SnapshotTests: XCTestCase {
         for s in Salah.allCases {
             let header = Canvas { ctx, size in
                 SkyPainter.draw(&ctx, size: size, state: .preset(for: s), horizonY: Double(size.height) - 104, time: 3,
-                                flip: true, tree: 0.9, shade: 0.5)
+                                flip: true, tree: 0.9, text: .side, shade: 0.5)
             }.frame(width: 393, height: 370)
             let band = Canvas { ctx, size in
                 SkyPainter.draw(&ctx, size: size, state: .preset(for: s), horizonY: Double(size.height) * 0.84, time: 3,
                                 flip: true, shade: 0.35)
-            }.frame(width: 360, height: 64)
+            }.frame(width: 360, height: 64).clipped()
             let r = ImageRenderer(content: VStack(spacing: 8) { header; band })
             r.scale = 2
             try save(r.uiImage, "scene-\(s.rawValue)")

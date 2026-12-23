@@ -108,6 +108,9 @@ enum SkyPainter {
     private struct Firefly { let x, y, p, f: Double }
     private typealias Pt = (x: Double, y: Double)
 
+    /// أين النص فوق السماء؟ الشمس والقمر يبتعدان عنه
+    enum TextSpot { case none, side, center }
+
     /// عشوائي ثابت: نفس المشهد في كل مرة
     private struct Dice {
         var seed: Double
@@ -195,16 +198,17 @@ enum SkyPainter {
     /// - time: ثوانٍ للحركة الهادئة (ثابتة عند «تقليل الحركة»)
     /// - flip: الشجرة يساراً (مقابل نص محاذى لليمين)
     /// - tree: حجم الشجرة (0 = بلا شجرة)
-    /// - shade: تظليل خفيف خلف النص في الجهة المقابلة للشجرة
+    /// - text: مكان النص فوق السماء
+    /// - shade: تظليل السماء خلف النص
     static func draw(_ ctx: inout GraphicsContext, size: CGSize, state s: SkyState,
                      horizonY hy: Double, time t: Double, flip: Bool = false, tree: Double = 1,
-                     shade: Double = 0, starSize: Double = 1) {
+                     text: TextSpot = .none, shade: Double = 0, starSize: Double = 1) {
         let w = Double(size.width), h = Double(size.height)
         guard w > 0, h > 0, hy > 0 else { return }
         // وحدة القياس: المشهد يبقى متناسباً في الشاشة الكاملة وفي شريط الأداة
         let u = min(w, hy * 1.5)
 
-        drawSky(&ctx, w: w, h: h, hy: hy, u: u, s: s, t: t, flip: flip, starSize: starSize)
+        drawSky(&ctx, w: w, h: h, hy: hy, u: u, s: s, t: t, flip: flip, text: text, shade: shade, starSize: starSize)
 
         var land = ctx
         if flip {
@@ -221,21 +225,21 @@ enum SkyPainter {
                      with: .linearGradient(Gradient(colors: [ground.color(0), ground.color(1)]),
                                            startPoint: CGPoint(x: 0, y: from), endPoint: CGPoint(x: 0, y: to)))
         }
-        if shade > 0 {
-            let dark = SkyRGB(0x081018)
-            ctx.fill(Path(CGRect(origin: .zero, size: size)),
-                     with: .linearGradient(Gradient(stops: [.init(color: dark.color(shade), location: 0),
-                                                            .init(color: dark.color(shade * 0.25), location: 0.6),
-                                                            .init(color: dark.color(0), location: 1)]),
-                                           startPoint: CGPoint(x: flip ? w : 0, y: 0), endPoint: CGPoint(x: flip ? 0 : w, y: 0)))
-        }
     }
 
     // MARK: السماء
 
     private static func drawSky(_ ctx: inout GraphicsContext, w: Double, h: Double, hy: Double, u: Double,
-                                s: SkyState, t: Double, flip: Bool, starSize: Double) {
+                                s: SkyState, t: Double, flip: Bool, text: TextSpot, shade: Double, starSize: Double) {
         let n = s.night, arc = hy * 0.72, rise = hy * 0.96
+        /// موضع الشمس أو القمر أفقياً (0 بداية المسار، 1 نهايته) بعيداً عن النص
+        func across(_ p: Double) -> Double {
+            switch text {
+            case .none: return w * (0.1 + 0.8 * p)
+            case .side: return w * (flip ? 0.12 + 0.44 * p : 0.44 + 0.44 * p)
+            case .center: return w * (flip ? 0.84 : 0.16)
+            }
+        }
 
         ctx.fill(Path(CGRect(x: 0, y: 0, width: w, height: h)),
                  with: .linearGradient(Gradient(stops: [.init(color: s.top.color(), location: 0),
@@ -251,10 +255,25 @@ enum SkyPainter {
             }
         }
 
+        // التظليل قبل الشمس والقمر حتى لا يبهتا
+        if shade > 0 {
+            let dark = SkyRGB(0x081018)
+            let from: CGPoint, to: CGPoint
+            switch text {
+            case .center: (from, to) = (.zero, CGPoint(x: 0, y: hy))
+            case .none, .side: (from, to) = (CGPoint(x: flip ? w : 0, y: 0), CGPoint(x: flip ? 0 : w, y: 0))
+            }
+            ctx.fill(Path(CGRect(x: 0, y: 0, width: w, height: h)),
+                     with: .linearGradient(Gradient(stops: [.init(color: dark.color(shade), location: 0),
+                                                            .init(color: dark.color(shade * 0.3), location: 0.6),
+                                                            .init(color: dark.color(0), location: 1)]),
+                                           startPoint: from, endPoint: to))
+        }
+
         // الشمس
         if let sp = s.sun, sp > -0.15, sp < 1.15 {
             let e = max(0, sin(.pi * sp)), low = 1 - e
-            let x = w * (0.1 + 0.8 * sp), y = rise - e * arc, sr = u * 0.06
+            let x = across(sp), y = rise - e * arc, sr = u * 0.06
             let warm = SkyRGB(1, 150 / 255, 80 / 255)
             ctx.fill(Path(CGRect(x: 0, y: 0, width: w, height: hy)),
                      with: .radialGradient(Gradient(colors: [warm.color(0.55 * low * low), warm.color(0)]),
@@ -269,7 +288,7 @@ enum SkyPainter {
 
         // القمر (هلال)، بعيداً عن الشجرة
         if let mp = s.moon, mp >= 0, mp <= 1 {
-            let x = w * ((flip ? 0.40 : 0.10) + 0.5 * mp), y = rise - sin(.pi * mp) * arc * 0.85, r = u * 0.055
+            let x = text == .side ? w * ((flip ? 0.42 : 0.40) + 0.16 * mp) : across(mp), y = rise - sin(.pi * mp) * arc * 0.85, r = u * 0.055
             let a = min(1, 0.3 + n)
             let glow = SkyRGB(225 / 255, 228 / 255, 1)
             ctx.fill(circle(x, y, r * 5),
@@ -288,7 +307,7 @@ enum SkyPainter {
         let ca = 0.34 + 0.2 * (1 - n)
         for k in clouds {
             let x = ((k.x + t * k.v).truncatingRemainder(dividingBy: 1.4) - 0.2) * w
-            let y = k.y * hy, r = k.s * w
+            let y = k.y * hy, r = k.s * u * 1.1
             var p = Path()
             for (dx, dy, rr) in puffs {
                 p.addEllipse(in: CGRect(x: x + dx * r - rr * r, y: y + dy * r - rr * r * 0.5,
@@ -458,7 +477,7 @@ enum SkyImage {
         var body: some View {
             Canvas { ctx, size in
                 SkyPainter.draw(&ctx, size: size, state: state, horizonY: Double(size.height) * 0.78, time: 3,
-                                tree: 0.9, starSize: 1.4)
+                                tree: 0.9, starSize: 0.8)
             }
             .frame(width: side, height: side)
             .clipShape(RoundedRectangle(cornerRadius: side * 0.225, style: .continuous))

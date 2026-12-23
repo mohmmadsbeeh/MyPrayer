@@ -13,7 +13,7 @@ struct StatsView: View {
                         stat(Format.number(model.currentStreak), "السلسلة الحالية", "flame.fill", Theme.flameTop)
                         stat(Format.number(model.bestStreak), "أفضل سلسلة", "trophy.fill", Theme.gold)
                         stat(Format.number(model.count(.mosque, days: 30)), "في المسجد (٣٠ يوم)", "building.columns.fill", Theme.brand)
-                        stat(Format.number(model.count(.late, days: 30)), "قضاء (٣٠ يوم)", "clock.badge.checkmark.fill", .purple)
+                        stat(Format.number(model.count(.late, days: 30)), "قضاء (٣٠ يوم)", "clock.badge.checkmark.fill", Theme.late)
                     }
 
                     Card {
@@ -110,6 +110,7 @@ private struct MonthGrid: View {
 
     private var cal: Calendar {
         var c = DayKey.calendar
+        c.locale = Format.locale
         c.firstWeekday = Calendar.current.firstWeekday
         return c
     }

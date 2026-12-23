@@ -12,6 +12,7 @@ struct SkyView: View {
     /// أو: ارتفاع الأرض بالنقاط من الأسفل (يتقدّم على horizon)
     var ground: Double?
     var tree: Double = 1
+    var text: SkyPainter.TextSpot = .none
     /// تظليل خلف النص
     var shade: Double = 0
 
@@ -27,7 +28,7 @@ struct SkyView: View {
                 let hy = ground.map { Double(size.height) - $0 } ?? Double(size.height) * horizon
                 SkyPainter.draw(&ctx, size: size, state: state, horizonY: hy,
                                 time: still ? 3 : tl.date.timeIntervalSinceReferenceDate,
-                                flip: flip, tree: tree, shade: shade)
+                                flip: flip, tree: tree, text: text, shade: shade)
             }
         }
         .accessibilityHidden(true)
