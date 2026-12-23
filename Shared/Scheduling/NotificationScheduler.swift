@@ -116,7 +116,7 @@ enum NotificationScheduler {
     }
 
     /// يبني قائمة الإشعارات (دالة نقية قابلة للاختبار). الحد الأقصى في iOS هو 64 إشعاراً معلّقاً.
-    static func plan(now: Date, settings: AppSettings, mosque: Mosque?, log: PrayerLog, days: Int = 6, limit: Int = 60,
+    static func plan(now: Date, settings: AppSettings, mosque: Mosque?, log: PrayerLog, sunnah: [String: Set<String>] = [:], days: Int = 6, limit: Int = 60,
                      clipExists: (String) -> Bool = AdhanLibrary.clipExists) -> [Planned] {
         guard settings.notificationsEnabled, settings.hasLocation else { return [] }
         let cal = DayKey.calendar
@@ -126,6 +126,13 @@ enum NotificationScheduler {
             guard let d = cal.date(byAdding: .day, value: offset, to: now),
                   let day = PrayerTimesService.times(on: d, settings: settings) else { continue }
             let dayKey = DayKey.of(day.date)
+            // يومان فقط: عدد الإشعارات المعلّقة محدود، والأذان أولى
+            if offset < 2 {
+                for r in Sunnah.reminders(day: day, settings: settings, done: sunnah) where r.date > now {
+                    out.append(Planned(id: "\(prefix)sunnah.\(r.id)", title: r.title, body: r.body, date: r.date,
+                                       sound: .tone, salah: nil, day: nil, actionable: false))
+                }
+            }
             for s in Salah.allCases {
                 let adhan = day.time(s)
                 let name = s.name(on: adhan)
@@ -144,8 +151,10 @@ enum NotificationScheduler {
                     }
                 }
 
-                if adhan > now {
+                // سُجّلت قبل أذانها: جُمعت مع التي قبلها
+                if adhan > now, log.prayed(s, day: dayKey) == nil {
                     let locked = settings.lockEnabled && settings.lockedPrayers.contains(s)
+                        && !settings.isJoinedElsewhere(s, day: dayKey)
                     out.append(Planned(id: "\(prefix)adhan.\(dayKey).\(s.rawValue)",
                                        title: String(localized: "حان وقت صلاة \(name)"),
                                        body: locked ? String(localized: "حيّ على الصلاة. ستُقفل التطبيقات المشتتة حتى تصلي.")
@@ -155,7 +164,7 @@ enum NotificationScheduler {
                 }
 
                 // منبّه الفجر المتكرر حتى تسجّل الصلاة
-                if s == .fajr, settings.fajrAlarm, log.prayed(.fajr, day: dayKey) == nil, !log.isMissed(.fajr, day: dayKey) {
+                if s == .fajr, settings.fajrAlarm, !settings.fajrAlarmSystem, log.prayed(.fajr, day: dayKey) == nil, !log.isMissed(.fajr, day: dayKey) {
                     for k in 1...max(1, settings.fajrAlarmRepeats) {
                         let at = adhan.addingTimeInterval(TimeInterval(k * 5 * 60))
                         if at > now, at < day.sunrise {
@@ -186,7 +195,7 @@ enum NotificationScheduler {
     static func reschedule(now: Date = Date(), completion: (() -> Void)? = nil) {
         let center = UNUserNotificationCenter.current()
         let st = SharedStore.shared
-        let planned = plan(now: now, settings: st.settings, mosque: st.mosque, log: st.log)
+        let planned = plan(now: now, settings: st.settings, mosque: st.mosque, log: st.log, sunnah: st.sunnah)
         center.getPendingNotificationRequests { pending in
             let ours = pending.map(\.identifier).filter { $0.hasPrefix(prefix) }
             center.removePendingNotificationRequests(withIdentifiers: ours)

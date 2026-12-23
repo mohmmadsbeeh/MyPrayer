@@ -622,3 +622,161 @@ final class SunnahTests: XCTestCase {
         XCTAssertNil(try JSONDecoder().decode(SharedStore.Backup.self, from: oldData).sunnah)
     }
 }
+
+final class TravelTests: XCTestCase {
+    private let day = "2026-03-10"
+
+    private func settings(_ a: Jam, _ b: Jam = .none, until: String? = "2026-03-12") -> AppSettings {
+        var s = PrayerTimesTests.settings()
+        s.travel = Travel(on: true, start: "2026-03-09", until: until, dhuhrAsr: a, maghribIsha: b)
+        return s
+    }
+
+    private func times(_ s: AppSettings) throws -> DayTimes {
+        try XCTUnwrap(PrayerTimesService.times(on: XCTUnwrap(DayKey.date(day)), settings: s))
+    }
+
+    func testCoversOnlyChosenDays() {
+        let s = settings(.none)
+        XCTAssertFalse(s.isTraveling("2026-03-08"))
+        XCTAssertTrue(s.isTraveling("2026-03-09"))
+        XCTAssertTrue(s.isTraveling("2026-03-12"))
+        XCTAssertFalse(s.isTraveling("2026-03-13"))
+        XCTAssertTrue(settings(.none, until: nil).isTraveling("2027-01-01"))
+        XCTAssertTrue(s.isShortened(.isha, day: day))
+        XCTAssertFalse(s.isShortened(.maghrib, day: day))
+    }
+
+    /// جمع تقديم: قفل واحد من الظهر حتى المغرب، والعصر يُسجَّل من وقت الظهر
+    func testEarlyJamHasOneLock() throws {
+        let s = settings(.early)
+        let d = try times(s)
+        let w = LockScheduler.windows(on: d.date, settings: s, mosque: nil)
+        XCTAssertEqual(w.map(\.salah), [.fajr, .dhuhr, .maghrib, .isha])
+        let dhuhr = try XCTUnwrap(w.first { $0.salah == .dhuhr })
+        XCTAssertEqual(dhuhr.start, d.time(.dhuhr))
+        XCTAssertEqual(dhuhr.end, d.time(.maghrib))
+        XCTAssertEqual(PrayerTimesService.startTime(.asr, day: d, settings: s), d.time(.dhuhr))
+    }
+
+    /// جمع تأخير: القفل عند العشاء، والمغرب لا يخرج وقته قبلها
+    func testLateJamHasOneLock() throws {
+        let s = settings(.none, .late)
+        let d = try times(s)
+        let w = LockScheduler.windows(on: d.date, settings: s, mosque: nil)
+        XCTAssertEqual(w.map(\.salah), [.fajr, .dhuhr, .asr, .isha])
+        XCTAssertEqual(PrayerTimesService.endTime(.maghrib, day: d, settings: s), PrayerTimesService.endTime(.isha, day: d, settings: s))
+        XCTAssertEqual(PrayerTimesService.startTime(.isha, day: d, settings: s), d.time(.isha))
+    }
+
+    func testCheckInLogsBoth() {
+        var log = PrayerLog()
+        XCTAssertEqual(log.mark(.dhuhr, day: day, at: .home, settings: settings(.early)), .asr)
+        XCTAssertEqual(log.prayed(.asr, day: day), .home)
+
+        // تسجيل المجموعة وحدها أو القضاء لا يسجّل الأخرى
+        log = PrayerLog()
+        XCTAssertNil(log.mark(.asr, day: day, at: .home, settings: settings(.early)))
+        XCTAssertNil(log.mark(.dhuhr, day: day, at: .late, settings: settings(.early)))
+        XCTAssertNil(log.mark(.dhuhr, day: "2026-03-20", at: .home, settings: settings(.early)))
+    }
+
+    func testCheckInTargetFollowsJam() {
+        var log = PrayerLog()
+        XCTAssertEqual(settings(.early).checkInTarget(.asr, day: day, log: log), .dhuhr)
+        XCTAssertNil(settings(.late).checkInTarget(.dhuhr, day: day, log: log))
+        XCTAssertEqual(settings(.late).checkInTarget(.asr, day: day, log: log), .asr)
+        log.markMissed(.dhuhr, day: day)
+        XCTAssertEqual(settings(.early).checkInTarget(.asr, day: day, log: log), .asr)
+    }
+
+    func testNoTravelChangesNothing() throws {
+        let s = PrayerTimesTests.settings()
+        let d = try times(s)
+        XCTAssertEqual(LockScheduler.windows(on: d.date, settings: s, mosque: nil).count, 5)
+        XCTAssertEqual(PrayerTimesService.endTime(.dhuhr, day: d, settings: s), d.time(.asr))
+    }
+}
+
+final class SunnahReminderTests: XCTestCase {
+    func testRemindersStayInsideTheirTimes() throws {
+        var s = PrayerTimesTests.settings()
+        s.sunnahReminders = true
+        s.sunnahOff = []
+        s.sunnahTimes = ["duha": 0, "witr": 60, "qiyam": 1400]
+        let d = try XCTUnwrap(PrayerTimesService.times(on: XCTUnwrap(DayKey.date("2026-03-10")), settings: s))
+        let all = Sunnah.reminders(day: d, settings: s, done: [:])
+        XCTAssertEqual(all.count, 7)
+        func at(_ k: String) throws -> Date { try XCTUnwrap(all.first { $0.id.hasSuffix(".\(k)") }).date }
+        XCTAssertGreaterThan(try at("duha"), d.sunrise)
+        XCTAssertLessThan(try at("qiyam"), d.time(.fajr))
+        XCTAssertGreaterThanOrEqual(try at("witr").timeIntervalSince(d.time(.isha)), -60)
+
+        // ما سُجّل لا يُذكَّر به؛ وقيام الليل يُحسب لليلة أمس
+        let left = Sunnah.reminders(day: d, settings: s, done: ["2026-03-10": ["witr"], "2026-03-09": ["qiyam"]])
+        XCTAssertEqual(left.count, 5)
+        s.sunnahReminders = false
+        XCTAssertTrue(Sunnah.reminders(day: d, settings: s, done: [:]).isEmpty)
+    }
+}
+
+final class FajrAlarmTests: XCTestCase {
+    private func settings() -> AppSettings {
+        var s = PrayerTimesTests.settings()
+        s.fajrAlarm = true
+        s.fajrAlarmSystem = true
+        s.fajrAlarmScan = true
+        s.fajrAlarmBefore = 10
+        return s
+    }
+    private var midnight: Date { PrayerTimesTests.date(2026, 3, 10, 0, 0) }
+
+    func testRingsFromBeforeFajrUntilSunrise() throws {
+        let s = settings()
+        let d = try XCTUnwrap(PrayerTimesService.times(on: midnight, settings: s))
+        let r = FajrAlarm.rings(now: midnight, settings: s, log: PrayerLog(), done: nil, scan: false)
+        XCTAssertEqual(r.first?.date, d.time(.fajr).addingTimeInterval(-600))
+        let today = r.filter { $0.day == "2026-03-10" }
+        XCTAssertGreaterThan(today.count, 3)
+        XCTAssertTrue(today.allSatisfy { $0.date < d.sunrise })
+        XCTAssertEqual(r.filter { $0.day == "2026-03-13" }.count, 1)
+        // الإشعارات المتكررة تتوقف مع المنبّه الحقيقي
+        let n = NotificationScheduler.plan(now: midnight, settings: s, mosque: nil, log: PrayerLog(), days: 1)
+        XCTAssertTrue(n.filter { $0.id.contains("fajrrep") }.isEmpty)
+    }
+
+    func testStopsWhenLoggedOrScanned() {
+        var log = PrayerLog()
+        log.mark(.fajr, day: "2026-03-10", at: .home)
+        let s = settings()
+        XCTAssertFalse(FajrAlarm.rings(now: midnight, settings: s, log: log, done: nil, scan: true).contains { $0.day == "2026-03-10" })
+        XCTAssertFalse(FajrAlarm.rings(now: midnight, settings: s, log: PrayerLog(), done: "2026-03-10", scan: true)
+            .contains { $0.day == "2026-03-10" })
+    }
+
+    func testScanIsPendingOnlyAfterItRang() throws {
+        let s = settings()
+        let d = try XCTUnwrap(PrayerTimesService.times(on: midnight, settings: s))
+        let first = FajrAlarm.firstRing(day: d, settings: s)
+        let armed = ["2026-03-10": first]
+        func pending(_ now: Date, _ log: PrayerLog = PrayerLog(), done: String? = nil, armed a: [String: Date]? = nil) -> String? {
+            FajrAlarm.pendingScan(now: now, settings: s, log: log, armed: a ?? armed, done: done)
+        }
+        XCTAssertNil(pending(first.addingTimeInterval(-1)))
+        XCTAssertEqual(pending(first.addingTimeInterval(60)), "2026-03-10")
+        XCTAssertNil(pending(d.sunrise))
+        XCTAssertNil(pending(first.addingTimeInterval(60), done: "2026-03-10"))
+        XCTAssertNil(pending(first.addingTimeInterval(60), armed: [:]))
+        var log = PrayerLog()
+        log.mark(.fajr, day: "2026-03-10", at: .mosque)
+        XCTAssertNil(pending(first.addingTimeInterval(60), log))
+    }
+
+    func testRugScore() {
+        XCTAssertEqual(RugMatcher.threshold(spread: 0.1), 0.45)
+        XCTAssertEqual(RugMatcher.threshold(spread: 2), 0.7)
+        XCTAssertEqual(RugMatcher.score(distance: 0.3, threshold: 0.5), 1)
+        XCTAssertEqual(RugMatcher.score(distance: 1.2, threshold: 0.5), 0)
+        XCTAssertEqual(RugMatcher.score(distance: 0.75, threshold: 0.5), 0.5, accuracy: 0.001)
+    }
+}

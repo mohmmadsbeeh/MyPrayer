@@ -66,8 +66,18 @@ enum PrayerTimesService {
         return adhan.addingTimeInterval(TimeInterval(mosque.offset(for: s) * 60))
     }
 
-    /// نهاية وقت الصلاة: الفجر حتى الشروق، والعشاء حتى فجر اليوم التالي
+    /// متى يمكن تسجيلها: وقتها، أو وقت الأولى في جمع التقديم
+    static func startTime(_ s: Salah, day: DayTimes, settings: AppSettings) -> Date {
+        if let j = settings.jam(s, day: DayKey.of(day.date)), j.mode == .early { return day.time(j.first) }
+        return day.time(s)
+    }
+
+    /// نهاية وقت الصلاة: الفجر حتى الشروق، والعشاء حتى فجر اليوم التالي.
+    /// مع الجمع في السفر: وقت الأولى يمتد حتى نهاية وقت الثانية.
     static func endTime(_ s: Salah, day: DayTimes, settings: AppSettings, nextDay: DayTimes? = nil) -> Date {
+        if let j = settings.jam(s, day: DayKey.of(day.date)), s == j.first {
+            return endTime(j.second, day: day, settings: settings, nextDay: nextDay)
+        }
         switch s {
         case .fajr: return day.sunrise
         case .dhuhr: return day.time(.asr)

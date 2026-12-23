@@ -2,7 +2,7 @@ import SwiftUI
 
 /// وجهات صفحة «المزيد». أي منها يمكن تثبيته في شاشة اليوم.
 enum HubItem: String, CaseIterable, Identifiable {
-    case sunnah, lock, learn
+    case sunnah, travel, fajr, lock, learn
     case adhkar, qibla, calendar
     case progress, mosque
 
@@ -37,7 +37,7 @@ enum HubItem: String, CaseIterable, Identifiable {
 
     var group: Group {
         switch self {
-        case .sunnah, .lock, .learn: return .prayer
+        case .sunnah, .travel, .fajr, .lock, .learn: return .prayer
         case .adhkar, .qibla, .calendar: return .dhikr
         case .progress, .mosque: return .progress
         }
@@ -46,6 +46,8 @@ enum HubItem: String, CaseIterable, Identifiable {
     var title: LocalizedStringKey {
         switch self {
         case .sunnah: return "السنن"
+        case .travel: return "وضع السفر"
+        case .fajr: return "منبّه الفجر"
         case .lock: return "القفل"
         case .learn: return "تعلّم"
         case .adhkar: return "الأذكار"
@@ -59,6 +61,8 @@ enum HubItem: String, CaseIterable, Identifiable {
     var icon: String {
         switch self {
         case .sunnah: return "moon.fill"
+        case .travel: return "airplane"
+        case .fajr: return "alarm.fill"
         case .lock: return "lock.fill"
         case .learn: return "lightbulb.fill"
         case .adhkar: return "circle.dotted"
@@ -83,20 +87,24 @@ struct HubLink<Label: View>: View {
     @Environment(\.switchTab) private var switchTab
     let item: HubItem
     @ViewBuilder var label: Label
-    @State private var showAdhkar = false
+    @State private var open = false
 
     var body: some View {
         switch item {
         case .lock: Button { switchTab(.lock) } label: { label }
         case .progress: Button { switchTab(.progress) } label: { label }
         case .adhkar:
-            Button { showAdhkar = true } label: { label }
-                .fullScreenCover(isPresented: $showAdhkar) {
-                    AdhkarView(salah: PrayerTimesService.current(at: Date(), settings: model.settings),
-                               day: DayKey.of(Date())) { showAdhkar = false }
+            Button { open = true } label: { label }
+                .fullScreenCover(isPresented: $open) {
+                    AdhkarView(salah: PrayerTimesService.current(at: Date(), settings: model.settings).map {
+                                   model.settings.checkInTarget($0, day: DayKey.of(Date()), log: model.log) ?? $0
+                               },
+                               day: DayKey.of(Date())) { open = false }
                         .preferredColorScheme(.dark)
                 }
-        case .sunnah: NavigationLink { SunnahView() } label: { label }
+        case .sunnah: Button { open = true } label: { label }.sheet(isPresented: $open) { SunnahSheet() }
+        case .travel: Button { open = true } label: { label }.sheet(isPresented: $open) { TravelSheet() }
+        case .fajr: NavigationLink { FajrAlarmView() } label: { label }
         case .learn: NavigationLink { LearnView() } label: { label }
         case .qibla: NavigationLink { QiblaView() } label: { label }
         case .calendar: NavigationLink { HijriCalendarView() } label: { label }

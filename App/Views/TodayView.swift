@@ -137,13 +137,13 @@ private struct NowCard: View {
         let key = DayKey.of(now)
         let current = PrayerTimesService.current(at: now, settings: settings)
         let next = PrayerTimesService.next(after: now, settings: settings)
-        let pending = current.flatMap { model.prayed($0, day: key) == nil && !model.isMissed($0, day: key) ? $0 : nil }
+        let pending = current.flatMap { settings.checkInTarget($0, day: key, log: model.log) }.flatMap { model.prayed($0, day: key) == nil && !model.isMissed($0, day: key) ? $0 : nil }
 
         HStack(spacing: 12) {
             if let s = pending, let day = model.times(on: now) {
                 let end = PrayerTimesService.endTime(s, day: day, settings: settings)
                 let ended = now >= end
-                text(ended ? "سجّل صلاة \(s.name(on: now))" : "\(s.name(on: now)) الآن") {
+                text(ended ? "سجّل صلاة \(settings.checkInName(s, day: key))" : "\(settings.checkInName(s, day: key)) الآن") {
                     if ended {
                         Text("خرج وقتها ولم تُسجَّل")
                     } else {
@@ -219,6 +219,9 @@ private struct DayPrayers: View {
                     Text(Format.hijri(date, adjust: model.settings.hijriAdjust))
                         .font(.app(.footnote))
                         .foregroundStyle(Theme.paperMute)
+                    if model.settings.isTraveling(key) {
+                        Label("وضع السفر", systemImage: "airplane").font(.app(.caption, .medium)).foregroundStyle(Theme.mint)
+                    }
                 }
                 Spacer(minLength: 4)
                 if dayOffset != 0 {
@@ -325,7 +328,7 @@ private struct PrayerLine: View {
         let t = day.time(salah)
         let done = model.prayed(salah, day: key)
         let missed = model.isMissed(salah, day: key)
-        let started = t <= now
+        let started = PrayerTimesService.startTime(salah, day: day, settings: model.settings) <= now
         let ended = now >= PrayerTimesService.endTime(salah, day: day, settings: model.settings, nextDay: nextDay)
         let mark = computeMark(done: done, missed: missed, started: started, ended: ended)
 
@@ -390,9 +393,19 @@ private struct PrayerLine: View {
         case .onTime, .qada: return done?.shortName
         case .missed: return String(localized: "فاتتني")
         case .overdue: return String(localized: "خرج وقتها")
-        case .open: return isCurrent ? String(localized: "الصلاة الحالية") : nil
-        case .future: return isNext ? String(localized: "بعد \(Format.remaining(time.timeIntervalSince(now)))") : nil
+        case .open: return isCurrent ? String(localized: "الصلاة الحالية") : travelNote
+        case .future: return isNext ? String(localized: "بعد \(Format.remaining(time.timeIntervalSince(now)))") : travelNote
         }
+    }
+
+    /// في السفر: القصر والجمع
+    private var travelNote: String? {
+        let s = model.settings
+        if s.isJoinedElsewhere(salah, day: key), let j = s.jam(salah, day: key) {
+            let other = salah == j.first ? j.second : j.first
+            return String(localized: "تُجمع مع \(other.name(on: date))")
+        }
+        return s.isShortened(salah, day: key) ? String(localized: "قصر: ركعتان") : nil
     }
 
     private func accessibility(_ mark: PrayerMark) -> String {

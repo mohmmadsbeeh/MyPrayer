@@ -43,6 +43,12 @@ final class AppModel {
         screenTimeRevoked = settings.lockEnabled && screenTimeStatus != .approved
         let stored = store.log
         if stored != log { setLog(stored) }
+        // إذن المنبّه الحقيقي قد يتغيّر من إعدادات الجهاز
+        if settings.fajrAlarm, settings.fajrAlarmSystem != FajrAlarm.isAuthorized {
+            settings.fajrAlarmSystem = FajrAlarm.isAuthorized
+            store.settings = settings
+        }
+        FajrAlarm.sync(settings: settings, log: log)
         LockScheduler.syncNow()
         LockScheduler.reschedule()
         NotificationScheduler.reschedule()
@@ -142,9 +148,10 @@ final class AppModel {
     func markPrayed(_ s: Salah, day: String, at place: PrayedWhere) {
         let before = streakRun.current
         let lock = activeLock.flatMap { ($0.salah == s && $0.day == day) || $0.isTest ? $0 : nil }
-        setLog(store.updateLog { $0.mark(s, day: day, at: place) })
+        var joined: Salah?
+        setLog(store.updateLog { joined = $0.mark(s, day: day, at: place, settings: settings) })
         if lock != nil { activeLock = nil }
-        undo = UndoEntry(salah: s, day: day, lock: lock)
+        undo = UndoEntry(salah: s, day: day, lock: lock, joined: joined)
         let after = streakRun.current
         if after > before, let m = Milestone.reached(after) { milestone = m }
         deferSync {
@@ -202,6 +209,7 @@ final class AppModel {
         if set.remove(s.rawValue) == nil { set.insert(s.rawValue) }
         sunnah[day] = set.isEmpty ? nil : set
         store.sunnah = sunnah
+        if settings.sunnahReminders { NotificationScheduler.reschedule() }
     }
 
     // MARK: Pinned tiles
@@ -226,7 +234,10 @@ final class AppModel {
         guard let u = undo else { return }
         undo = nil
         flushSync()
-        setLog(store.updateLog { $0.unmark(u.salah, day: u.day) })
+        setLog(store.updateLog {
+            $0.unmark(u.salah, day: u.day)
+            if let other = u.joined { $0.unmark(other, day: u.day) }
+        })
         if let lock = u.lock { LockScheduler.restoreLock(lock) }
         activeLock = store.activeLock
         refresh()
@@ -259,6 +270,8 @@ final class AppModel {
         let day: String
         /// القفل الذي رفعه هذا التسجيل
         let lock: ActiveLock?
+        /// صلاة سُجّلت معها بالجمع في السفر
+        var joined: Salah?
     }
 
     // MARK: Lock
@@ -431,6 +444,7 @@ final class AppModel {
 
     func eraseEverything() {
         LockScheduler.clearLock()
+        FajrAlarm.eraseAll()
         DeviceActivityCenterHelper.stopAll()
         UNUserNotificationCenter.current().removeAllPendingNotificationRequests()
         store.eraseAll()
