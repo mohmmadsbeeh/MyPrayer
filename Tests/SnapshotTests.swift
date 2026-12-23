@@ -66,6 +66,8 @@ final class SnapshotTests: XCTestCase {
     }
 
     func testScreens() async throws {
+        // أول لقطة في المحاكي بطيئة وقد تتأخر عن شاشتها
+        try await shoot(Color.black, "0-warmup")
         try await shoot(MainTabs(), "1-today")
         try await shoot(StatsView(), "2-stats")
         try await shoot(LockView(), "3-lock")

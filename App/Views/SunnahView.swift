@@ -81,10 +81,15 @@ private struct SunnahLine: View {
                     Text(sunnah.rakaat(on: day.date)).font(.app(.caption)).foregroundStyle(Theme.paperMute)
                 }
                 Spacer(minLength: 4)
-                Text("\(Format.shortTime(window.start)) – \(Format.shortTime(window.end))")
-                    .font(.app(.callout))
-                    .monospacedDigit()
-                    .foregroundStyle(Theme.paperMute)
+                // نصوص منفصلة: البداية أولاً باتجاه القراءة في كل لغة
+                HStack(spacing: 5) {
+                    Text(Format.shortTime(window.start))
+                    Text(verbatim: "–")
+                    Text(Format.shortTime(window.end))
+                }
+                .font(.app(.callout))
+                .monospacedDigit()
+                .foregroundStyle(Theme.paperMute)
             }
             .frame(minHeight: 60)
             .padding(.leading, 6)
