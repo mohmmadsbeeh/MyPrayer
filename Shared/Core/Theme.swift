@@ -19,6 +19,11 @@ enum Theme {
     static let mint = color(0x84D8BE)
     /// خلفية الرموز والتبويب المختار
     static let mintSoft = color(0x23413F)
+    /// ألوان مجموعات صفحة «المزيد»: القرآن والذكر، والتقدّم والمسجد
+    static let azure = color(0x9DC1FF)
+    static let azureSoft = color(0x22334F)
+    static let sand = color(0xF2BE86)
+    static let sandSoft = color(0x453429)
     static let brandDark = color(0x24705C)
     static let brandMid = color(0x2C8970)
     static let row = color(0x17232B)

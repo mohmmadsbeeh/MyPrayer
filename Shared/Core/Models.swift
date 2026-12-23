@@ -205,6 +205,8 @@ struct AppSettings: Codable, Equatable {
     var onboarded: Bool = false
     var iCloudSync: Bool = true
     var liveActivity: Bool = false
+    /// مربعات «المزيد» المثبّتة في شاشة اليوم
+    var pinned: [String] = ["qibla", "adhkar", "calendar"]
 
     init() {}
 
@@ -241,6 +243,7 @@ struct AppSettings: Codable, Equatable {
         onboarded = v(.onboarded, d.onboarded)
         iCloudSync = v(.iCloudSync, d.iCloudSync)
         liveActivity = v(.liveActivity, d.liveActivity)
+        pinned = v(.pinned, d.pinned)
     }
 
     var hasLocation: Bool { latitude != nil && longitude != nil }

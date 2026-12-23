@@ -20,18 +20,29 @@ struct Article: Identifiable {
     }
 }
 
-struct ArticlesView: View {
+/// «تعلّم»: الوضوء والصلاة خطوة بخطوة، ثم المقالات
+struct LearnView: View {
     var body: some View {
-        List(Article.all) { a in
-            NavigationLink {
-                ArticleDetail(article: a)
-            } label: {
-                Label(Article.pick(a.title), systemImage: a.symbol)
+        List {
+            Section("خطوة بخطوة") {
+                ForEach(Guide.all) { g in
+                    NavigationLink { GuideDetail(guide: g) } label: {
+                        Label(Article.pick(g.title), systemImage: g.symbol)
+                    }
+                }
+            }
+            .themedRows()
+            Section("مقالات") {
+                ForEach(Article.all) { a in
+                    NavigationLink { ArticleDetail(article: a) } label: {
+                        Label(Article.pick(a.title), systemImage: a.symbol)
+                    }
+                }
             }
             .themedRows()
         }
         .themedList()
-        .navigationTitle("مقالات")
+        .navigationTitle("تعلّم")
         .navigationBarTitleDisplayMode(.inline)
     }
 }
@@ -141,17 +152,17 @@ extension Article {
                 ar: """
                 قال رسول الله ﷺ: «صلاة الجماعة تفضل صلاة الفذ بسبع وعشرين درجة».
 
-                اختر مسجدك من تبويب «مسجدي» وأدخل أوقات الإقامة، ثم اجعل القفل يبدأ عند الإقامة، وسجّل صلاتك «في المسجد» لترى تقدّمك في الإحصائيات.
+                اختر مسجدك من صفحة «مسجدي» وأدخل أوقات الإقامة، ثم اجعل القفل يبدأ عند الإقامة، وسجّل صلاتك «في المسجد» لترى تقدّمك في الإحصائيات.
                 """,
                 en: """
                 The Messenger of Allah ﷺ said: "Prayer in congregation is twenty-seven degrees superior to prayer alone."
 
-                Pick your mosque in the "My Mosque" tab, enter its iqama times, set the lock to start at iqama, and log your prayer "at the mosque" to see your progress in Stats.
+                Pick your mosque on the "My Mosque" page, enter its iqama times, set the lock to start at iqama, and log your prayer "at the mosque" to see your progress in Stats.
                 """,
                 tr: """
                 Allah Resulü ﷺ buyurdu: "Cemaatle kılınan namaz, tek başına kılınan namazdan yirmi yedi derece daha üstündür."
 
-                "Camim" sekmesinden camini seç, kamet vakitlerini gir, kilidi kamette başlat ve namazını "camide" olarak kaydet; ilerlemeni istatistiklerde gör.
+                "Camim" sayfasından camini seç, kamet vakitlerini gir, kilidi kamette başlat ve namazını "camide" olarak kaydet; ilerlemeni istatistiklerde gör.
                 """),
             source: Text3(ar: "البخاري ٦٤٥ · مسلم ٦٥٠", en: "Bukhari 645 · Muslim 650", tr: "Buhârî 645 · Müslim 650")),
 

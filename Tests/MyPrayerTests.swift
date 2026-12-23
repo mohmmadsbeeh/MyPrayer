@@ -573,3 +573,52 @@ final class AdhkarCountTests: XCTestCase {
         XCTAssertEqual(t.index, 2)
     }
 }
+
+final class SunnahTests: XCTestCase {
+    private func date(_ day: String, _ hour: Int = 12) throws -> Date {
+        try XCTUnwrap(DayKey.calendar.date(bySettingHour: hour, minute: 0, second: 0, of: XCTUnwrap(DayKey.date(day))))
+    }
+
+    func testWindowsAreOrderedAndInsideTheDay() throws {
+        let s = PrayerTimesTests.settings()
+        let day = try XCTUnwrap(PrayerTimesService.times(on: date("2026-03-10"), settings: s))
+        let next = try XCTUnwrap(PrayerTimesService.times(on: date("2026-03-11"), settings: s)).time(.fajr)
+        for x in Sunnah.allCases {
+            let w = x.window(day: day, nextFajr: next)
+            XCTAssertGreaterThan(w.duration, 0, x.rawValue)
+        }
+        let duha = Sunnah.duha.window(day: day, nextFajr: next)
+        XCTAssertGreaterThan(duha.start, day.sunrise)
+        XCTAssertLessThan(duha.end, day.time(.dhuhr))
+        let third = Sunnah.lastThird(day: day, nextFajr: next)
+        XCTAssertEqual(next.timeIntervalSince(third) * 3, next.timeIntervalSince(day.time(.maghrib)), accuracy: 1)
+    }
+
+    func testRawatibAreTwelveRakaatWithoutFriday() throws {
+        let tuesday = try date("2026-03-10"), friday = try date("2026-03-13")
+        XCTAssertEqual(Sunnah.all(on: tuesday).filter(\.isRatibah).count, 5)
+        XCTAssertFalse(Sunnah.all(on: friday).contains(.beforeDhuhr))
+    }
+
+    /// قبل الفجر ما زلنا في ليلة أمس (الوتر وقيام الليل)
+    func testBeforeFajrBelongsToYesterday() throws {
+        let s = PrayerTimesTests.settings()
+        XCTAssertEqual(DayKey.of(Sunnah.activeDate(now: try date("2026-03-10", 1), settings: s)), "2026-03-09")
+        XCTAssertEqual(DayKey.of(Sunnah.activeDate(now: try date("2026-03-10", 12), settings: s)), "2026-03-10")
+    }
+
+    func testBackupKeepsSunnahAndReadsOldFiles() throws {
+        let store = SharedStore.shared
+        defer { store.eraseAll() }
+        store.sunnah = ["2026-03-10": ["witr"]]
+        let data = try JSONEncoder().encode(store.makeBackup())
+        store.sunnah = ["2026-03-10": ["duha"]]
+        store.restore(try JSONDecoder().decode(SharedStore.Backup.self, from: data))
+        XCTAssertEqual(store.sunnah["2026-03-10"], ["witr", "duha"])
+
+        var old = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        old["sunnah"] = nil
+        let oldData = try JSONSerialization.data(withJSONObject: old)
+        XCTAssertNil(try JSONDecoder().decode(SharedStore.Backup.self, from: oldData).sunnah)
+    }
+}

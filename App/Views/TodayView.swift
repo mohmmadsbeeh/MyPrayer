@@ -7,7 +7,6 @@ struct TodayView: View {
     @Environment(AppModel.self) private var model
     @State private var dayOffset = 0
     @State private var showLocation = false
-    @State private var showAdhkar = false
     @State private var target: MarkTarget?
 
     /// المسافة من الأفق إلى أسفل المشهد: بطاقة الصلاة الحالية تقف على المرج
@@ -52,11 +51,6 @@ struct TodayView: View {
             .toolbar(.hidden, for: .navigationBar)
             .sheet(isPresented: $showLocation) { CitySearchView() }
             .sheet(item: $target) { t in CheckInSheet(target: t) }
-            .fullScreenCover(isPresented: $showAdhkar) {
-                AdhkarView(salah: PrayerTimesService.current(at: Date(), settings: model.settings),
-                           day: DayKey.of(Date())) { showAdhkar = false }
-                    .preferredColorScheme(.dark)
-            }
         }
         .foregroundStyle(Theme.paper)
     }
@@ -88,29 +82,31 @@ struct TodayView: View {
         .padding(.top, 4)
     }
 
-    // MARK: القبلة + الأذكار + الهجري
+    // MARK: المربعات المثبّتة (من صفحة «المزيد»)
 
+    @ViewBuilder
     private var tiles: some View {
-        HStack(spacing: 10) {
-            NavigationLink { QiblaView() } label: { tile("القبلة", "location.north.fill") }
-            Button { showAdhkar = true } label: { tile("الأذكار", "hands.sparkles.fill") }
-            NavigationLink { HijriCalendarView() } label: { tile("التقويم", "calendar") }
+        let pinned = model.pinned
+        if !pinned.isEmpty {
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: min(3, pinned.count)), spacing: 10) {
+                ForEach(pinned) { i in HubLink(item: i) { tile(i) } }
+            }
+            .buttonStyle(PressableStyle())
         }
-        .buttonStyle(PressableStyle())
     }
 
-    private func tile(_ title: LocalizedStringKey, _ icon: String) -> some View {
+    private func tile(_ item: HubItem) -> some View {
         HStack(spacing: 4) {
-            Text(title)
+            Text(item.title)
                 .font(.app(.callout, .medium))
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
             Spacer(minLength: 0)
-            Image(systemName: icon)
+            Image(systemName: item.icon)
                 .font(.system(size: 15))
-                .foregroundStyle(Theme.mint)
+                .foregroundStyle(item.group.tint)
                 .frame(width: 34, height: 34)
-                .background(Theme.mintSoft, in: RoundedRectangle(cornerRadius: 11))
+                .background(item.group.soft, in: RoundedRectangle(cornerRadius: 11))
         }
         .padding(.leading, 13)
         .padding(.trailing, 10)
