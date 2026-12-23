@@ -848,7 +848,7 @@ final class QuranTests: XCTestCase {
 
     func testSearch() {
         XCTAssertEqual(quran.search("سورة البقره").suras.map(\.id), [2])
-        XCTAssertEqual(quran.search("كرسيه").ayahs, [quran.suras[1].start + 254])
+        XCTAssertEqual(quran.search("وسع كرسيه").ayahs, [quran.suras[1].start + 254])
         XCTAssertEqual(quran.search("الصلاة خير").ayahs, [])
         XCTAssertGreaterThan(quran.search("الصلاه").ayahs.count, 40)
         // البسملة لا تُعدّ في أول كل سورة
