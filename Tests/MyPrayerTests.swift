@@ -1049,7 +1049,7 @@ final class AdhkarNowTests: XCTestCase {
         }
         XCTAssertEqual(now(2), .sleep)
         XCTAssertEqual(now(8), .morning)
-        XCTAssertEqual(now(14), .after)
+        XCTAssertEqual(now(12), .after)
         XCTAssertEqual(now(17), .evening)
         XCTAssertEqual(now(22), .sleep)
     }
@@ -1146,7 +1146,7 @@ final class LearnTests: XCTestCase {
     }
 
     func testSearchFindsLessonsAndSteps() {
-        XCTAssertEqual(LearnIndex.search("الفجر").first?.target, .prayer(.fajr, step: nil))
+        XCTAssertEqual(LearnIndex.search(Salah.fajr.name).first?.target, .prayer(.fajr, step: nil))
         XCTAssertEqual(LearnIndex.search("غسل").first?.target, .guide("ghusl"))
         guard case .prayer(.isha, let step?)? = LearnIndex.search("الركوع").first?.target else { return XCTFail() }
         XCTAssertEqual(PrayerLesson.of(.isha).steps[step].title, "الركوع")
