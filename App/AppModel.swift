@@ -165,6 +165,12 @@ final class AppModel {
         }
     }
 
+    /// رقم السلسلة من تطبيق سابق
+    func setStreak(_ count: Int) {
+        setLog(store.updateLog { Streaks.setCurrent(max(0, count), in: &$0, now: Date()) })
+        SyncService.push()
+    }
+
     // MARK: Background sync
 
     private var pendingJobs: [() -> Void] = []
@@ -495,12 +501,17 @@ final class AppModel {
 /// - «لم أصلِّ»: تقطع السلسلة.
 /// - صلاة لم تُسجّل بعد: لا تؤثر.
 enum Streaks {
-    /// الصلوات من الأحدث إلى الأقدم
-    private static func timeline(_ log: PrayerLog, newestFirst: Bool) -> [(day: String, salah: Salah)] {
+    /// الصلوات من الأحدث إلى الأقدم. مع رقم أدخله المستخدم: ما بعد صلاته فقط، والباقي داخل في الرقم.
+    private static func timeline(_ log: PrayerLog, newestFirst: Bool, all: Bool = false) -> [(day: String, salah: Salah)] {
         let keys = Set(log.days.keys).union(log.missed.keys).sorted()
-        let all = keys.flatMap { day in Salah.allCases.map { (day: day, salah: $0) } }
-        return newestFirst ? all.reversed() : all
+        var slots = keys.flatMap { day in Salah.allCases.map { (day: day, salah: $0) } }
+        if !all, let base = log.streakBase {
+            slots.removeAll { $0.day < base.day || ($0.day == base.day && order($0.salah) <= order(base.salah)) }
+        }
+        return newestFirst ? slots.reversed() : slots
     }
+
+    private static func order(_ s: Salah) -> Int { Salah.allCases.firstIndex(of: s) ?? 0 }
 
     struct Run: Equatable {
         /// السلسلة الحالية
@@ -516,24 +527,47 @@ enum Streaks {
         for (day, s) in timeline(log, newestFirst: true) {
             if log.isMissed(s, day: day) {
                 if r.brokenBy == nil { r.brokenBy = .init(salah: s, day: day); continue }
-                break
+                return r
             }
             if log.prayed(s, day: day)?.onTime == true {
                 if r.brokenBy == nil { r.current += 1 } else { r.previous += 1 }
             }
         }
+        let base = log.streakBase?.count ?? 0
+        if r.brokenBy == nil { r.current = max(0, r.current + base) } else { r.previous = max(0, r.previous + base) }
         return r
     }
 
     static func current(log: PrayerLog) -> Int { run(log: log).current }
 
     static func best(log: PrayerLog) -> Int {
-        var best = 0, n = 0
-        for (day, s) in timeline(log, newestFirst: false) {
-            if log.isMissed(s, day: day) { n = 0 }
-            else if log.prayed(s, day: day)?.onTime == true { n += 1; best = max(best, n) }
+        func best(_ slots: [(day: String, salah: Salah)], from start: Int) -> Int {
+            var best = start, n = start
+            for (day, s) in slots {
+                if log.isMissed(s, day: day) { n = 0 }
+                else if log.prayed(s, day: day)?.onTime == true { n += 1; best = max(best, n) }
+            }
+            return best
         }
-        return best
+        let own = best(timeline(log, newestFirst: false, all: true), from: 0)
+        guard let base = log.streakBase else { return own }
+        return max(own, best(timeline(log, newestFirst: false), from: base.count))
+    }
+
+    /// يجعل السلسلة هذا الرقم الآن. صلوات أمس واليوم تبقى خارج الرقم حتى يُحسب ما يُسجَّل منها متأخراً،
+    /// إلا إن كانت فيها «فاتتني»: فالرقم الجديد يشملها.
+    static func setCurrent(_ count: Int, in log: inout PrayerLog, now: Date) {
+        let cal = DayKey.calendar
+        let before = cal.date(byAdding: .day, value: -2, to: now) ?? now
+        var base = StreakBase(count: 0, day: DayKey.of(before), salah: .isha)
+        log.streakBase = base
+        if let last = timeline(log, newestFirst: true).first(where: { log.isMissed($0.salah, day: $0.day) }) {
+            base.day = last.day
+            base.salah = last.salah
+            log.streakBase = base
+        }
+        base.count = count - run(log: log).current
+        log.streakBase = base
     }
 }
 

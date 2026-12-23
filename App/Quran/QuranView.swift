@@ -247,7 +247,8 @@ struct QuranView: View {
     private var credit: some View {
         VStack(alignment: .leading, spacing: 4) {
             Link("نص المصحف: مشروع تنزيل tanzil.net", destination: URL(string: "https://tanzil.net")!)
-            Link("التلاوات: mp3quran.net", destination: URL(string: "https://mp3quran.net")!)
+            Link("تلاوة محمد اللحيدان: mp3quran.net", destination: URL(string: "https://mp3quran.net")!)
+            Link("تلاوة أحمد خضر: surahquran.com", destination: URL(string: "https://surahquran.com")!)
         }
         .font(.app(.footnote))
         .tint(Theme.paperMute)
@@ -315,18 +316,22 @@ private struct SuraRow: View {
         }
         .buttonStyle(PressableStyle())
         .contextMenu {
-            Button {
-                QuranPlayer.shared.play(from: sura.start, reciter: reciter)
-                model.openQuran(page: page)
-            } label: { Label("استمع", systemImage: "play.fill") }
-            if audio.downloaded.contains(item) {
-                Button(role: .destructive) { audio.delete(item) } label: { Label("حذف التنزيل", systemImage: "trash") }
-            } else if audio.progress[item] != nil {
-                Button { audio.cancel(item) } label: { Label("إلغاء التنزيل", systemImage: "xmark") }
-            } else {
-                Button { audio.download(item) } label: {
-                    Label("تنزيل (\(reciter.bytes(sura.id).formatted(.byteCount(style: .file).locale(Format.locale))))", systemImage: "arrow.down.circle")
+            if reciter.has(sura.id) {
+                Button {
+                    QuranPlayer.shared.play(from: sura.start, reciter: reciter)
+                    model.openQuran(page: page)
+                } label: { Label("استمع", systemImage: "play.fill") }
+                if audio.downloaded.contains(item) {
+                    Button(role: .destructive) { audio.delete(item) } label: { Label("حذف التنزيل", systemImage: "trash") }
+                } else if audio.progress[item] != nil {
+                    Button { audio.cancel(item) } label: { Label("إلغاء التنزيل", systemImage: "xmark") }
+                } else {
+                    Button { audio.download(item) } label: {
+                        Label("تنزيل (\(reciter.bytes(sura.id).formatted(.byteCount(style: .file).locale(Format.locale))))", systemImage: "arrow.down.circle")
+                    }
                 }
+            } else {
+                Text("غير متوفّرة بصوت \(reciter.name)")
             }
         }
     }

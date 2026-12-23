@@ -37,7 +37,7 @@ The person's explicit statement «لم أصلِّ» for a **Prayer**. Only a Mis
 _Avoid_: Skipped, failed
 
 **Streak**:
-The number of consecutive **On time** prayers, counted in prayers, not days.
+The number of consecutive **On time** prayers, counted in prayers, not days. It can continue from a number the person brings from an earlier app.
 _Avoid_: Days in a row, chain
 
 ## Travel and Fajr alarm

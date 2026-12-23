@@ -128,6 +128,18 @@ final class Quran {
         String(String.UnicodeScalarView(String(n).unicodeScalars.compactMap { UnicodeScalar(0x0660 + $0.value - 0x30) }))
     }
 
+    /// عدد مكتوب بأي أرقام: 50 أو ٥٠
+    static func number(_ s: String) -> Int? {
+        let t = s.trimmingCharacters(in: .whitespaces)
+        guard !t.isEmpty else { return nil }
+        var n = 0
+        for u in t.unicodeScalars {
+            guard u.properties.numericType == .decimal, let v = u.properties.numericValue, n < 1_000_000 else { return nil }
+            n = n * 10 + Int(v)
+        }
+        return n
+    }
+
     // MARK: البحث
 
     struct Hits {
@@ -157,11 +169,7 @@ final class Quran {
         let q = Self.normalize(query).trimmingCharacters(in: .whitespacesAndNewlines)
         guard !q.isEmpty else { return Hits() }
         var h = Hits()
-        let number = q.unicodeScalars.reduce(into: Optional(0)) { n, u in
-            guard let v = u.properties.numericType == .decimal ? u.properties.numericValue : nil, let m = n, m < 10_000 else { n = nil; return }
-            n = m * 10 + Int(v)
-        }
-        if let number {
+        if let number = Self.number(q) {
             if (1...pages.count).contains(number) { h.page = number }
             if (1...suras.count).contains(number) { h.suras = [suras[number - 1]] }
             return h

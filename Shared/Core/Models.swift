@@ -340,21 +340,32 @@ enum PrayedWhere: String, Codable, CaseIterable {
     var onTime: Bool { self != .late }
 }
 
+/// رقم سلسلة أدخله المستخدم. يُضاف إلى ما سُجّل بعد هذه الصلاة، وينتهي بأول «فاتتني» بعدها.
+struct StreakBase: Codable, Equatable {
+    var count: Int
+    var day: String
+    /// آخر صلاة داخلة في الرقم
+    var salah: Salah
+}
+
 struct PrayerLog: Codable, Equatable {
     /// dayKey -> (salah.rawValue -> where)
     var days: [String: [String: PrayedWhere]] = [:]
     /// dayKey -> صلوات سجّل المستخدم أنه لم يصلّها (تقطع السلسلة)
     var missed: [String: Set<String>] = [:]
+    /// سلسلة من تطبيق سابق
+    var streakBase: StreakBase?
 
     init() {}
 
-    private enum CodingKeys: String, CodingKey { case days, missed }
+    private enum CodingKeys: String, CodingKey { case days, missed, streakBase }
 
     // السجلات القديمة لا تحوي "missed"
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         days = try c.decode([String: [String: PrayedWhere]].self, forKey: .days)
         missed = (try? c.decode([String: Set<String>].self, forKey: .missed)) ?? [:]
+        streakBase = try? c.decode(StreakBase.self, forKey: .streakBase)
     }
 
     func prayed(_ s: Salah, day: String) -> PrayedWhere? { days[day]?[s.rawValue] }
@@ -387,6 +398,7 @@ struct PrayerLog: Codable, Equatable {
     /// دمج سجلّين (للمزامنة): ما سُجّل في أي منهما يبقى، والتعارض يُحسم لصالح "self"
     func merged(with other: PrayerLog) -> PrayerLog {
         var out = other
+        out.streakBase = streakBase ?? other.streakBase
         for (day, set) in missed {
             for k in set {
                 out.days[day]?[k] = nil

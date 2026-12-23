@@ -23,6 +23,8 @@ struct QuranReader: View {
     private var quran: Quran { Quran.shared }
     private var state: QuranState { model.quran }
     private var reciter: Reciter { Reciter(rawValue: state.reciter) ?? .luhaidan }
+    /// الظاهر في الشريط: من يقرأ الآن، أو المختار
+    private var voice: Reciter { player.ayah == nil ? reciter : player.reciter }
     private var today: String { DayKey.of(Date()) }
     private var first: Int { quran.ayahs(onPage: page).lowerBound }
 
@@ -80,6 +82,13 @@ struct QuranReader: View {
             Button("حسناً", role: .cancel) {}
         } message: {
             Text(player.error ?? "")
+        }
+        .alert("السورة غير متوفّرة", isPresented: Binding(get: { player.missing != nil }, set: { if !$0 { player.missing = nil } }),
+               presenting: player.missing) { ayah in
+            Button("استمع بصوت \(Reciter.luhaidan.name)") { player.play(from: ayah, reciter: .luhaidan) }
+            Button("إلغاء", role: .cancel) {}
+        } message: { ayah in
+            Text("لا يوجد تسجيل لسورة \(quran.sura(of: ayah).name) بصوت \(reciter.name).")
         }
     }
 
@@ -152,12 +161,12 @@ struct QuranReader: View {
             Button { showReciters = true } label: {
                 HStack(spacing: 6) {
                     Image(systemName: "waveform").font(.system(size: 14, weight: .semibold)).foregroundStyle(Theme.azure)
-                    Text(reciter.name).font(.app(.subheadline, .medium)).lineLimit(1).minimumScaleFactor(0.75)
+                    Text(voice.name).font(.app(.subheadline, .medium)).lineLimit(1).minimumScaleFactor(0.75)
                 }
                 .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                 .contentShape(Rectangle())
             }
-            .accessibilityLabel(Text("القارئ: \(reciter.name)"))
+            .accessibilityLabel(Text("القارئ: \(voice.name)"))
             // أزرار التشغيل لا تُعكس في العربية
             HStack(spacing: 2) {
                 iconButton("repeat.1", "تكرار الآية", on: player.repeats) { player.repeats.toggle() }
@@ -202,7 +211,7 @@ struct QuranReader: View {
     /// يكمل التلاوة إن كانت في هذه الصفحة، وإلا يبدأ من أولها
     private func togglePlay() {
         if player.isPlaying { return player.pause() }
-        if let a = player.ayah, quran.ayahs(onPage: page).contains(a), player.reciter == reciter { return player.resume() }
+        if let a = player.ayah, quran.ayahs(onPage: page).contains(a) { return player.resume() }
         player.play(from: first, reciter: reciter)
     }
 
@@ -320,7 +329,7 @@ struct ReciterSheet: View {
                         Button("حذف", role: .destructive) { audio.deleteAll() }
                     }
                 }
-                Text("التلاوات من mp3quran.net برواية حفص عن عاصم. يمكن تنزيل أي سورة بالضغط مطوّلاً عليها في الفهرس.")
+                Text("التلاوات برواية حفص عن عاصم. يمكن تنزيل أي سورة بالضغط مطوّلاً عليها في الفهرس.")
                     .font(.app(.footnote)).foregroundStyle(Theme.paperMute)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -349,7 +358,11 @@ struct ReciterSheet: View {
                     .foregroundStyle(on ? Theme.azure : Theme.paperMute)
                     .frame(width: 40, height: 40)
                     .background(on ? Theme.azureSoft : Theme.cardAlt, in: Circle())
-                Text(r.name).font(.app(size: 17, on ? .semibold : .regular))
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(r.name).font(.app(size: 17, on ? .semibold : .regular))
+                    Text(r.suraCount == 114 ? "المصحف كامل" : "\(Format.number(r.suraCount)) سورة")
+                        .font(.app(.footnote)).foregroundStyle(Theme.paperMute)
+                }
                 Spacer()
                 if on { Image(systemName: "checkmark").foregroundStyle(Theme.mint).font(.system(size: 16, weight: .bold)) }
             }
@@ -366,6 +379,7 @@ struct ReciterSheet: View {
         let item = QuranAudio.Item(reciter, sura.id)
         let progress = audio.progress[item]
         let done = audio.downloaded.contains(item)
+        let exists = reciter.has(sura.id)
         return Button {
             if done { audio.delete(item) } else if progress != nil { audio.cancel(item) } else { audio.download(item) }
         } label: {
@@ -373,7 +387,8 @@ struct ReciterSheet: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("سورة \(sura.name)").font(.app(size: 16, .medium))
                     Group {
-                        if done { Text("منزّلة") }
+                        if !exists { Text("غير متوفّرة بصوت \(reciter.name)") }
+                        else if done { Text("منزّلة") }
                         else if let progress { Text("جارٍ التنزيل \(progress.formatted(.percent.precision(.fractionLength(0)).locale(Format.locale)))") }
                         else if audio.failed == item { Text("تعذّر التنزيل، حاول من جديد").foregroundStyle(Theme.alarm) }
                         else { Text(reciter.bytes(sura.id).formatted(.byteCount(style: .file).locale(Format.locale))) }
@@ -381,11 +396,13 @@ struct ReciterSheet: View {
                     .font(.app(.footnote)).foregroundStyle(Theme.paperMute)
                 }
                 Spacer()
-                Image(systemName: done ? "trash" : (progress != nil ? "xmark" : "arrow.down"))
-                    .font(.system(size: 16, weight: .semibold))
-                    .foregroundStyle(done ? Theme.alarm : Theme.mint)
-                    .frame(width: 40, height: 40)
-                    .background(Theme.cardAlt, in: Circle())
+                if exists {
+                    Image(systemName: done ? "trash" : (progress != nil ? "xmark" : "arrow.down"))
+                        .font(.system(size: 16, weight: .semibold))
+                        .foregroundStyle(done ? Theme.alarm : Theme.mint)
+                        .frame(width: 40, height: 40)
+                        .background(Theme.cardAlt, in: Circle())
+                }
             }
             .padding(.horizontal, 14)
             .frame(minHeight: 64)
@@ -393,6 +410,7 @@ struct ReciterSheet: View {
             .overlay(RoundedRectangle(cornerRadius: 18).stroke(Theme.outline, lineWidth: 1))
             .contentShape(RoundedRectangle(cornerRadius: 18))
         }
+        .disabled(!exists)
         .accessibilityHint(done ? Text("يحذف التنزيل") : (progress != nil ? Text("يلغي التنزيل") : Text("ينزّل السورة")))
     }
 }

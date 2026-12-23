@@ -284,6 +284,46 @@ final class StreakAndLogTests: XCTestCase {
         XCTAssertEqual(Streaks.current(log: log), 6)
     }
 
+    /// رقم من تطبيق سابق: يكمل العدّ منه، ويعود للصفر مع «فاتتني»
+    func testStreakContinuesFromEnteredNumber() throws {
+        var log = PrayerLog()
+        let t = DayKey.of(today), y = DayKey.of(ago(1, from: today))
+        // انقطعت السلسلة قبل أيام، وأمس مسجّل كاملاً
+        log.markMissed(.asr, day: DayKey.of(ago(5, from: today)))
+        fullDay(&log, ago(1, from: today))
+        log.mark(.fajr, day: t, at: .home)
+        Streaks.setCurrent(850, in: &log, now: today)
+        XCTAssertEqual(Streaks.current(log: log), 850)
+        XCTAssertEqual(Streaks.best(log: log), 850)
+        log.mark(.dhuhr, day: t, at: .home)
+        XCTAssertEqual(Streaks.current(log: log), 851)
+        // التراجع والتعديل القديم لا يفسدان الرقم
+        log.unmark(.dhuhr, day: t)
+        XCTAssertEqual(Streaks.current(log: log), 850)
+        let copy = try JSONDecoder().decode(PrayerLog.self, from: JSONEncoder().encode(log))
+        XCTAssertEqual(Streaks.current(log: copy), 850)
+        XCTAssertEqual(Streaks.current(log: PrayerLog().merged(with: log)), 850)
+
+        log.markMissed(.dhuhr, day: t)
+        XCTAssertEqual(Streaks.run(log: log), .init(current: 0, brokenBy: .init(salah: .dhuhr, day: t), previous: 850))
+        XCTAssertEqual(Streaks.best(log: log), 850)
+        log.mark(.dhuhr, day: t, at: .late)
+        XCTAssertEqual(Streaks.current(log: log), 850)
+
+        // «فاتتني» قبل الإدخال داخلة في الرقم
+        log.markMissed(.maghrib, day: y)
+        Streaks.setCurrent(850, in: &log, now: today)
+        XCTAssertEqual(Streaks.current(log: log), 850)
+        // سجل فارغ
+        var empty = PrayerLog()
+        Streaks.setCurrent(850, in: &empty, now: today)
+        XCTAssertEqual(Streaks.current(log: empty), 850)
+        empty.mark(.fajr, day: t, at: .mosque)
+        XCTAssertEqual(Streaks.current(log: empty), 851)
+        XCTAssertEqual(Quran.number("٨٥٠"), 850)
+        XCTAssertNil(Quran.number("85a"))
+    }
+
     func testOldLogWithoutMissedDecodes() throws {
         let json = #"{"days":{"2026-01-01":{"fajr":"home"}}}"#
         let log = try JSONDecoder().decode(PrayerLog.self, from: Data(json.utf8))
@@ -832,18 +872,32 @@ final class QuranTests: XCTestCase {
     func testTimingsMatchEveryAyah() {
         for r in Reciter.allCases {
             let t = AyahTimings.of(r)
-            for s in quran.suras {
+            for s in quran.suras where r.has(s.id) {
                 XCTAssertEqual(t.count(s.id), s.count, "\(r) \(s.id)")
-                XCTAssertEqual(t.start(s.id, 1), 0)
+                if r == .luhaidan { XCTAssertEqual(t.start(s.id, 1), 0) }
                 for a in 1...s.count {
                     XCTAssertEqual(t.ayah(s.id, at: t.start(s.id, a)), a, "\(r) \(s.id):\(a)")
                     XCTAssertGreaterThan(t.end(s.id, a), t.start(s.id, a))
                 }
                 XCTAssertEqual(t.ayah(s.id, at: 99_999), s.count)
             }
-            XCTAssertGreaterThan(r.bytes(2), 50_000_000)
         }
-        XCTAssertEqual(Reciter.tarabulsi.remoteURL(2).absoluteString, "https://cdn.mp3quran.net/audio/ahmad-tarabulsi/r2/002.mp3")
+        XCTAssertEqual(Reciter.luhaidan.suraCount, 114)
+        XCTAssertGreaterThan(Reciter.luhaidan.bytes(2), 50_000_000)
+        XCTAssertEqual(Reciter.khedr.suraCount, 53)
+        XCTAssertTrue(Reciter.khedr.has(20))
+        XCTAssertFalse(Reciter.khedr.has(2))
+        XCTAssertEqual(Reciter.khedr.remoteURL(20).absoluteString, "https://archive.org/download/012_20221105_202211/020.mp3")
+    }
+
+    /// سورة لم يسجّلها القارئ: سؤال بدل تشغيل خاطئ
+    func testMissingSuraAsks() {
+        let p = QuranPlayer.shared
+        p.play(from: quran.suras[1].start, reciter: .khedr)
+        XCTAssertEqual(p.missing, quran.suras[1].start)
+        XCTAssertNil(p.ayah)
+        XCTAssertFalse(p.isPlaying)
+        p.missing = nil
     }
 
     func testSearch() {

@@ -132,6 +132,9 @@ final class SnapshotTests: XCTestCase {
         try await shoot(Pushed { QuranView() }, "q2-home")
         try await shoot(WirdSheet().background(Theme.background), "q3-wird")
         try await shoot(ReciterSheet(sura: Quran.shared.suras[1]).background(Theme.background), "q4-reciter")
+        store.quran.reciter = Reciter.khedr.rawValue
+        try await shoot(ReciterSheet(sura: Quran.shared.suras[1]).background(Theme.background), "q4b-reciter-missing")
+        store.quran.reciter = Reciter.luhaidan.rawValue
         try await shoot(QuranReader(target: ReaderTarget(page: 1)), "q5-page1")
         try await shoot(QuranReader(target: ReaderTarget(page: 42, ayah: 261)), "q6-page42")
         try await shoot(QuranReader(target: ReaderTarget(page: 604)), "q7-page604")
@@ -139,10 +142,11 @@ final class SnapshotTests: XCTestCase {
         let player = QuranPlayer.shared
         var report: [String] = []
         for r in Reciter.allCases {
-            let from = Quran.shared.suras[111].start
+            let from = Quran.shared.suras[109].start // النصر: عند القارئين
             player.play(from: from + 1, reciter: r)
-            try await shoot(QuranReader(target: ReaderTarget(page: 604)), "q8-play-\(r.rawValue)", wait: 5)
+            try await shoot(QuranReader(target: ReaderTarget(page: Quran.shared.page(of: from))), "q8-play-\(r.rawValue)", wait: 9)
             report.append("\(r): \(player.ayah.map { $0 - from + 1 } ?? 0) playing \(player.isPlaying) loading \(player.isLoading) \(player.error ?? "")")
+            // الواقعة: ليست قرب أول الملف
             let far = Quran.shared.suras[55].start + 80
             player.play(from: far, reciter: r)
             for _ in 0..<5 {

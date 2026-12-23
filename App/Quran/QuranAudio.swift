@@ -1,36 +1,41 @@
 import Foundation
 import Observation
 
-/// القرّاء: ملف لكل سورة من mp3quran.net مع توقيت كل آية. التلاوات لا تُحفظ في المستودع.
+/// القرّاء: ملف لكل سورة مع توقيت كل آية. التلاوات لا تُحفظ في المستودع.
 enum Reciter: String, CaseIterable, Identifiable {
-    case luhaidan, tarabulsi
+    case luhaidan, khedr
 
     var id: String { rawValue }
 
     var name: String {
         switch self {
         case .luhaidan: return String(localized: "محمد اللحيدان")
-        case .tarabulsi: return String(localized: "أحمد خضر الطرابلسي")
+        case .khedr: return String(localized: "أحمد خضر")
         }
     }
 
     private var folder: String {
         switch self {
-        case .luhaidan: return "muhammad-luhaidan/r1"
-        case .tarabulsi: return "ahmad-tarabulsi/r2"
+        case .luhaidan: return "https://cdn.mp3quran.net/audio/muhammad-luhaidan/r1"
+        case .khedr: return "https://archive.org/download/012_20221105_202211"
         }
     }
 
-    /// بايت في الثانية (معدّل ثابت)
-    private var rate: Int { self == .luhaidan ? 16_000 : 32_000 }
+    /// بايت في الثانية (معدّل ثابت 128)
+    private static let rate = 16_000.0
+
+    /// بعض القرّاء لم يسجّلوا كل السور
+    func has(_ sura: Int) -> Bool { AyahTimings.of(self).count(sura) > 0 }
+
+    var suraCount: Int { (1...114).filter(has).count }
 
     static func fileName(_ sura: Int) -> String { String(format: "%03d.mp3", sura) }
 
     func remoteURL(_ sura: Int) -> URL {
-        URL(string: "https://cdn.mp3quran.net/audio/\(folder)/\(Self.fileName(sura))")!
+        URL(string: "\(folder)/\(Self.fileName(sura))")!
     }
 
-    func bytes(_ sura: Int) -> Int64 { Int64((AyahTimings.of(self).end(sura)) * Double(rate)) }
+    func bytes(_ sura: Int) -> Int64 { Int64(AyahTimings.of(self).end(sura) * Self.rate) }
 }
 
 /// بداية ونهاية كل آية داخل ملف سورتها، بالثواني
@@ -49,9 +54,9 @@ struct AyahTimings {
 
     func count(_ sura: Int) -> Int { raw.indices.contains(sura - 1) ? raw[sura - 1].count / 2 : 0 }
 
-    /// الآية من 1. الأولى تبدأ من أول الملف (الاستعاذة والبسملة قبلها).
+    /// الآية من 1. الأولى تبدأ من أول الملف (الاستعاذة والبسملة قبلها)، إلا إن سبقها كلام آخر في التسجيل.
     func start(_ sura: Int, _ ayah: Int) -> Double {
-        guard ayah > 1, ayah <= count(sura) else { return 0 }
+        guard ayah >= 1, ayah <= count(sura) else { return 0 }
         return Double(raw[sura - 1][(ayah - 1) * 2]) / 1000
     }
 
@@ -135,7 +140,7 @@ final class QuranAudio: NSObject {
     func localURL(_ i: Item) -> URL? { downloaded.contains(i) ? Self.file(i) : nil }
 
     func download(_ i: Item) {
-        guard !downloaded.contains(i), progress[i] == nil else { return }
+        guard i.reciter.has(i.sura), !downloaded.contains(i), progress[i] == nil else { return }
         failed = nil
         progress[i] = 0
         let t = session.downloadTask(with: i.reciter.remoteURL(i.sura))

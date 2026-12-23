@@ -15,6 +15,8 @@ final class QuranPlayer {
     private(set) var reciter: Reciter = .luhaidan
     var repeats = false
     var error: String?
+    /// آية طُلبت من قارئ لم يسجّل سورتها
+    var missing: Int?
 
     @ObservationIgnored private let player = AVPlayer()
     @ObservationIgnored private var sura: Surah?
@@ -58,6 +60,10 @@ final class QuranPlayer {
         let quran = Quran.shared
         guard quran.text.indices.contains(index) else { return }
         let s = quran.sura(of: index)
+        guard r.has(s.id) else {
+            missing = index
+            return
+        }
         error = nil
         AdhanPlayer.shared.stop()
         setUpRemote()
@@ -147,6 +153,7 @@ final class QuranPlayer {
     /// قارئ آخر من نفس الآية
     func change(to r: Reciter) {
         guard r != reciter, let ayah else { return }
+        guard r.has(Quran.shared.sura(of: ayah).id) else { return stop() }
         let was = isPlaying
         play(from: ayah, reciter: r)
         if !was { pause() }
@@ -156,6 +163,8 @@ final class QuranPlayer {
 
     private func tick(_ seconds: Double) {
         guard isPlaying, !seeking, let s = sura, let now = ayah, seconds.isFinite else { return }
+        // بعض التسجيلات تكمل بسورة أخرى في نفس الملف
+        if seconds > timings.end(s.id) + 1 { return suraEnded() }
         let number = timings.ayah(s.id, at: seconds)
         let index = s.start + number - 1
         guard index != now else { return }
@@ -170,7 +179,7 @@ final class QuranPlayer {
     private func suraEnded() {
         guard let s = sura, let now = ayah else { return }
         if repeats { return play(from: now, reciter: reciter) }
-        guard s.id < 114 else { return stop() }
+        guard s.id < 114, reciter.has(s.id + 1) else { return stop() }
         play(from: s.range.upperBound, reciter: reciter)
     }
 
