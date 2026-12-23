@@ -37,7 +37,7 @@ The person's explicit statement «لم أصلِّ» for a **Prayer**. Only a Mis
 _Avoid_: Skipped, failed
 
 **Streak**:
-The number of consecutive **On time** prayers, counted in prayers, not days.
+The number of consecutive **On time** prayers, counted in prayers, not days. It can continue from a number the person brings from an earlier app.
 _Avoid_: Days in a row, chain
 
 ## Travel and Fajr alarm
@@ -52,6 +52,20 @@ _Avoid_: Fajr notification
 
 **Rug Scan**:
 Pointing the camera at the person's registered prayer rug to end the **Fajr Alarm** for that day. It is not a **Check-in**.
+
+## Quran
+
+**Wird**:
+The number of Quran pages the person wants to read each day. Every page read that day counts, but the Wird's place moves on only when the next pages in order are read.
+_Avoid_: Goal, daily plan
+
+**Khatma**:
+One reading of all 604 pages in order, finished when the **Wird**'s place passes the last page.
+_Avoid_: Completion
+
+**Recitation**:
+The audio of a sura by the chosen reciter, followed ayah by ayah on the page.
+_Avoid_: Playback, track
 
 ## Lock
 

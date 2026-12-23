@@ -4,13 +4,34 @@ import UIKit
 
 struct StatsView: View {
     @Environment(AppModel.self) private var model
+    @State private var editStreak = false
+    @State private var streakText = ""
 
     var body: some View {
         NavigationStack {
             ScrollView {
                 VStack(spacing: 16) {
                     LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12) {
-                        stat(Format.number(model.currentStreak), "السلسلة الحالية", "flame.fill", Theme.flameTop)
+                        Button {
+                            streakText = String(model.currentStreak)
+                            editStreak = true
+                        } label: {
+                            stat(Format.number(model.currentStreak), "السلسلة الحالية", "flame.fill", Theme.flameTop)
+                                .overlay(alignment: .topTrailing) {
+                                    Image(systemName: "pencil").font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.paperMute).padding(12)
+                                }
+                        }
+                        .buttonStyle(PressableStyle())
+                        .accessibilityHint(Text("يعدّل رقم السلسلة"))
+                        .alert("رقم السلسلة", isPresented: $editStreak) {
+                            TextField("السلسلة الحالية", text: $streakText).keyboardType(.numberPad)
+                            Button("حفظ") {
+                                if let n = Quran.number(streakText), n <= 100_000 { model.setStreak(n) }
+                            }
+                            Button("إلغاء", role: .cancel) {}
+                        } message: {
+                            Text("اكتب رقمك من تطبيقك القديم، والعدّ يكمل منه مع كل صلاة في وقتها.")
+                        }
                         stat(Format.number(model.bestStreak), "أفضل سلسلة", "trophy.fill", Theme.gold)
                         stat(Format.number(model.count(.mosque, days: 30)), "في المسجد (٣٠ يوم)", "building.columns.fill", Theme.brand)
                         stat(Format.number(model.count(.late, days: 30)), "قضاء (٣٠ يوم)", "clock.badge.checkmark.fill", Theme.late)

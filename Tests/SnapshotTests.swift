@@ -94,6 +94,7 @@ final class SnapshotTests: XCTestCase {
         try await shoot(Pushed { SettingsView() }, "8-pushed-settings")
         try await shoot(Pushed { QiblaView() }, "9-pushed-qibla")
         try await shootAdhkar()
+        try await shootQuran()
         // الأخيرة: سؤال إذن الكاميرا يغطي ما بعدها
         try await shoot(RugScanView(mode: .wake) { _ in }, "z-wake")
     }
@@ -116,6 +117,70 @@ final class SnapshotTests: XCTestCase {
         last.tap()
         last.advance()
         try await shoot(AdhkarView(salah: .fajr, day: today, adhkar: last) {}, "a4-adhkar-done")
+    }
+
+    /// الفهرس، صفحات القراءة، وتقليب الصفحة: التالية يجب أن تظهر من اليسار
+    private func shootQuran() async throws {
+        let store = SharedStore.shared
+        try await shoot(Pushed { QuranView() }, "q1-home-new")
+        var q = QuranState()
+        q.page = 293
+        q.wirdPage = 43
+        q.read = [DayKey.of(Date()): [41, 42]]
+        q.bookmarks = [261, 2140]
+        store.quran = q
+        try await shoot(Pushed { QuranView() }, "q2-home")
+        try await shoot(WirdSheet().background(Theme.background), "q3-wird")
+        try await shoot(ReciterSheet(sura: Quran.shared.suras[1]).background(Theme.background), "q4-reciter")
+        store.quran.reciter = Reciter.khedr.rawValue
+        try await shoot(ReciterSheet(sura: Quran.shared.suras[1]).background(Theme.background), "q4b-reciter-missing")
+        store.quran.reciter = Reciter.luhaidan.rawValue
+        try await shoot(QuranReader(target: ReaderTarget(page: 1)), "q5-page1")
+        try await shoot(QuranReader(target: ReaderTarget(page: 42, ayah: 261)), "q6-page42")
+        try await shoot(QuranReader(target: ReaderTarget(page: 604)), "q7-page604")
+        // تلاوة من الإنترنت: القفز إلى آية في آخر الملف ثم التقدّم آية آية
+        let player = QuranPlayer.shared
+        var report: [String] = []
+        for r in Reciter.allCases {
+            let from = Quran.shared.suras[109].start // النصر: عند القارئين
+            player.play(from: from + 1, reciter: r)
+            try await shoot(QuranReader(target: ReaderTarget(page: Quran.shared.page(of: from))), "q8-play-\(r.rawValue)", wait: 9)
+            report.append("\(r): \(player.ayah.map { $0 - from + 1 } ?? 0) playing \(player.isPlaying) loading \(player.isLoading) \(player.error ?? "")")
+            // الواقعة: ليست قرب أول الملف
+            let far = Quran.shared.suras[55].start + 80
+            player.play(from: far, reciter: r)
+            for _ in 0..<5 {
+                try await Task.sleep(for: .seconds(3))
+                report.append("  far: \(player.ayah.map { $0 - far } ?? 0) loading \(player.isLoading) \(player.position)")
+            }
+            player.stop()
+        }
+        try report.joined(separator: "\n").write(to: folder.appendingPathComponent("player.txt"), atomically: true, encoding: .utf8)
+    }
+
+    /// الصفحة التالية تدخل من اليسار وواجهة الجهاز عربية
+    func testNextPageComesFromTheLeft() async throws {
+        let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let window = UIWindow(windowScene: scene)
+        let state = PagerState()
+        window.rootViewController = UIHostingController(rootView: PagerHost(state: state).environment(\.layoutDirection, .rightToLeft))
+        window.makeKeyAndVisible()
+        defer { window.isHidden = true }
+        try await Task.sleep(for: .seconds(1))
+        XCTAssertEqual(UIApplication.shared.userInterfaceLayoutDirection, .rightToLeft)
+        let old = try XCTUnwrap(Self.find(UITextView.self, in: window) { _ in true })
+        state.page = 78
+        try await Task.sleep(for: .milliseconds(60))
+        let new = try XCTUnwrap(Self.find(UITextView.self, in: window) { $0 !== old && $0.text != old.text })
+        XCTAssertLessThan(new.convert(CGPoint.zero, to: nil).x, old.convert(CGPoint.zero, to: nil).x)
+        try await Task.sleep(for: .seconds(1))
+        XCTAssertEqual(state.page, 78)
+    }
+
+    private static func find<T: UIView>(_ type: T.Type, in v: UIView, where ok: (T) -> Bool) -> T? {
+        if let t = v as? T, ok(t) { return t }
+        for s in v.subviews { if let hit = find(type, in: s, where: ok) { return hit } }
+        return nil
     }
 
     /// رأس الشاشة وشريط الأداة وصورة الحجب في كل صلاة
@@ -146,5 +211,15 @@ private struct Pushed<Content: View>: View {
         NavigationStack(path: $path) {
             Theme.background.rootTitle("الإعدادات").navigationDestination(for: Int.self) { _ in content }
         }
+    }
+}
+
+@Observable
+private final class PagerState { var page = 77 }
+
+private struct PagerHost: View {
+    @Bindable var state: PagerState
+    var body: some View {
+        QuranPager(page: $state.page, style: PageStyle()) { _ in }.environment(\.layoutDirection, .leftToRight)
     }
 }

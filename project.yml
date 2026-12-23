@@ -21,7 +21,7 @@ settings:
     DEVELOPMENT_TEAM: ""
     CODE_SIGN_STYLE: Automatic
     MARKETING_VERSION: "1.1.0"
-    CURRENT_PROJECT_VERSION: "7"
+    CURRENT_PROJECT_VERSION: "9"
     TARGETED_DEVICE_FAMILY: "1"
     # غيّره إن كان مستخدماً في حسابك (يجب أن يبدأ بـ group.)
     APP_GROUP_ID: group.com.myprayer.shared
@@ -57,7 +57,7 @@ targets:
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         NSSupportsLiveActivities: true
         BGTaskSchedulerPermittedIdentifiers: [com.myprayer.app.refresh]
-        UIBackgroundModes: [fetch]
+        UIBackgroundModes: [fetch, audio]
         UILaunchScreen: {}
         UIAppFonts:
           - IBMPlexSansArabic-Regular.ttf
@@ -65,6 +65,7 @@ targets:
           - IBMPlexSansArabic-SemiBold.ttf
           - IBMPlexSansArabic-Bold.ttf
           - Amiri-Regular.ttf
+          - AmiriQuran-Regular.ttf
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
         CFBundleURLTypes:
           - CFBundleURLName: com.myprayer.app
@@ -175,7 +176,7 @@ targets:
       - Shared/Intents
       - path: Resources
       - path: App/Fonts
-        excludes: ["*.txt", "Amiri-Regular.ttf"]
+        excludes: ["*.txt", "Amiri-Regular.ttf", "AmiriQuran-Regular.ttf"]
     dependencies:
       - package: Adhan
     settings:
