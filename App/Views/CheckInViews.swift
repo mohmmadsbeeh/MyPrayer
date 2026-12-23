@@ -16,7 +16,8 @@ struct PrayerTimeScreen: View {
 
     /// الحالة الحية للقفل (قد يتغيّر بالمهلة أو من الإضافات)
     private var current: ActiveLock { model.activeLock ?? lock }
-    private var name: String { lock.salah.name(on: DayKey.date(lock.day) ?? Date()) }
+    /// مع الجمع في السفر: اسم الصلاتين
+    private var name: String { model.settings.checkInName(lock.salah, day: lock.day) }
 
     var body: some View {
         ZStack {
@@ -67,6 +68,9 @@ struct PrayerTimeScreen: View {
             Text("حان وقت صلاة \(name)")
                 .font(.app(.callout))
                 .opacity(0.92)
+            if model.settings.isShortened(lock.salah, day: lock.day) {
+                Label("سفر: قصر الرباعية ركعتين", systemImage: "airplane").font(.app(.footnote, .medium))
+            }
             countdown
                 .padding(.top, 14)
         }

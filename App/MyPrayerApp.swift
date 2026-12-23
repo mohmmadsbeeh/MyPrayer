@@ -152,14 +152,24 @@ struct MyPrayerApp: App {
 
 struct RootView: View {
     @Environment(AppModel.self) private var model
-    /// شاشة وقت الصلاة المعروضة الآن
-    @State private var lockScreen: LockPresentation?
+    @Environment(\.scenePhase) private var scenePhase
+    /// الشاشة الكاملة المعروضة الآن: منبّه الفجر أو وقت الصلاة
+    @State private var cover: Cover?
     /// أُغلقت الشاشة أثناء هذه المهلة فلا نعيد فتحها حتى يعود القفل
     @State private var dismissedSnooze: Date?
 
-    struct LockPresentation: Identifiable {
-        let lock: ActiveLock
-        var id: String { "\(lock.day)|\(lock.salah.rawValue)" }
+    enum Cover: Identifiable {
+        case lock(ActiveLock)
+        /// منبّه الفجر ينتظر تصوير السجادة
+        case wake(String)
+
+        var id: String {
+            switch self {
+            case .lock(let l): return "\(l.day)|\(l.salah.rawValue)"
+            case .wake(let day): return "wake|\(day)"
+            }
+        }
+        var isWake: Bool { if case .wake = self { return true } else { return false } }
     }
 
     var body: some View {
@@ -180,10 +190,31 @@ struct RootView: View {
         }
         .sheet(item: $model.checkInRequest) { t in CheckInSheet(target: t) }
         // مع قفل قائم: شاشة وقت الصلاة مباشرة، بلا شريط
-        .fullScreenCover(item: $lockScreen) { p in
-            PrayerTimeScreen(lock: p.lock) {
-                if let until = model.activeLock?.snoozedUntil { dismissedSnooze = until }
-                lockScreen = nil
+        .fullScreenCover(item: $cover) { c in
+            switch c {
+            case .lock(let lock):
+                PrayerTimeScreen(lock: lock) {
+                    if let until = model.activeLock?.snoozedUntil { dismissedSnooze = until }
+                    cover = nil
+                }
+            case .wake(let day):
+                RugScanView(mode: .wake) { _ in
+                    FajrAlarm.finish(day)
+                    cover = nil
+                    Task {
+                        // بعد إغلاق الشاشة: وقت الصلاة إن كان القفل قائماً
+                        try? await Task.sleep(for: .milliseconds(600))
+                        present(model.activeLock)
+                    }
+                }
+                .onAppear { FajrAlarm.silence() }
+            }
+        }
+        .onChange(of: scenePhase, initial: true) { _, phase in
+            switch phase {
+            case .active: present(model.activeLock)
+            case .background: if cover?.isWake == true { leaveWake() }
+            default: break
             }
         }
         .onChange(of: model.activeLock, initial: true) { _, lock in present(lock) }
@@ -191,9 +222,28 @@ struct RootView: View {
     }
 
     private func present(_ lock: ActiveLock?) {
-        guard model.settings.onboarded, let lock, lockScreen == nil else { return }
+        guard model.settings.onboarded else { return }
+        if let day = FajrAlarm.pendingScanNow() {
+            if cover?.isWake == true { FajrAlarm.silence() } else { cover = .wake(day) }
+            return
+        }
+        // سُجّلت الصلاة أو أشرقت الشمس والشاشة مفتوحة
+        if cover?.isWake == true { cover = nil }
+        guard let lock, cover == nil else { return }
         if let until = lock.snoozedUntil, until == dismissedSnooze { return }
-        lockScreen = LockPresentation(lock: lock)
+        cover = .lock(lock)
+    }
+
+    /// خرج من التطبيق بلا تصوير: يرنّ من جديد بعد ثوانٍ
+    private func leaveWake() {
+        let app = UIApplication.shared
+        var id = UIBackgroundTaskIdentifier.invalid
+        id = app.beginBackgroundTask { app.endBackgroundTask(id) }
+        FajrAlarm.ringAgain(after: 15)
+        Task {
+            await FajrAlarm.waitForSync()
+            app.endBackgroundTask(id)
+        }
     }
 }
 

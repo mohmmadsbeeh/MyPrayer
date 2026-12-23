@@ -53,6 +53,71 @@ enum Sunnah: String, CaseIterable, Identifiable {
         }
     }
 
+    // MARK: التذكير
+
+    /// سنن لها وقت تذكير يختاره المستخدم
+    static let timed: [Sunnah] = [.qiyam, .duha, .witr]
+    static let rawatibKey = "rawatib"
+
+    private var defaultMinute: Int {
+        switch self {
+        case .qiyam: return 3 * 60 + 30
+        case .duha: return 8 * 60 + 30
+        default: return 21 * 60 + 30
+        }
+    }
+
+    /// الدقائق المسموحة للتذكير في يوم معيّن (قيام الليل قبل فجر اليوم نفسه)
+    func reminderRange(day: DayTimes) -> ClosedRange<Int> {
+        func range(_ a: Int, _ b: Int) -> ClosedRange<Int> { a <= b ? a...b : b...b }
+        switch self {
+        case .qiyam: return range(0, DayKey.minute(of: day.time(.fajr)) - 10)
+        case .duha: return range(DayKey.minute(of: day.sunrise) + 15, DayKey.minute(of: day.time(.dhuhr)) - 10)
+        default: return range(DayKey.minute(of: day.time(.isha)), 24 * 60 - 1)
+        }
+    }
+
+    /// وقت التذكير المختار، مضبوطاً داخل وقت السنّة في هذا اليوم
+    func reminderMinute(settings: AppSettings, day: DayTimes) -> Int {
+        let r = reminderRange(day: day)
+        return min(max(settings.sunnahTimes[rawValue] ?? defaultMinute, r.lowerBound), r.upperBound)
+    }
+
+    struct Reminder: Equatable {
+        let id: String
+        let title: String
+        let body: String
+        let date: Date
+    }
+
+    /// تذكيرات يوم واحد. ما سُجّل من السنن لا يُذكَّر به.
+    static func reminders(day: DayTimes, settings: AppSettings, done: [String: Set<String>]) -> [Reminder] {
+        guard settings.sunnahReminders else { return [] }
+        let key = DayKey.of(day.date)
+        let before = DayKey.calendar.date(byAdding: .day, value: -1, to: day.date).map(DayKey.of) ?? key
+        var out: [Reminder] = []
+        for s in timed where !settings.sunnahOff.contains(s.rawValue) {
+            // قيام الليل قبل الفجر يُسجَّل لليلة أمس
+            if done[s == .qiyam ? before : key]?.contains(s.rawValue) == true { continue }
+            guard let at = DayKey.date(day.date, minute: s.reminderMinute(settings: settings, day: day)) else { continue }
+            out.append(Reminder(id: "\(key).\(s.rawValue)", title: s.name(on: day.date), body: s.rakaat(on: day.date), date: at))
+        }
+        if !settings.sunnahOff.contains(rawatibKey) {
+            let friday = isFriday(day.date)
+            let rows: [(Sunnah, Date)] = [
+                (.beforeFajr, day.time(.fajr).addingTimeInterval(5 * 60)),
+                (friday ? .afterDhuhr : .beforeDhuhr, day.time(.dhuhr).addingTimeInterval((friday ? 60 : 10) * 60)),
+                (.afterMaghrib, day.time(.maghrib).addingTimeInterval(20 * 60)),
+                (.afterIsha, day.time(.isha).addingTimeInterval(25 * 60)),
+            ]
+            for (s, at) in rows where done[key]?.contains(s.rawValue) != true {
+                let body = s == .beforeDhuhr ? String(localized: "أربع ركعات قبل الظهر، وركعتان بعده") : s.rakaat(on: day.date)
+                out.append(Reminder(id: "\(key).\(s.rawValue)", title: String(localized: "الراتبة: \(s.name(on: day.date))"), body: body, date: at))
+            }
+        }
+        return out
+    }
+
     /// بداية الثلث الأخير من الليل (المغرب إلى الفجر)
     static func lastThird(day: DayTimes, nextFajr: Date) -> Date {
         nextFajr.addingTimeInterval(-max(0, nextFajr.timeIntervalSince(day.time(.maghrib))) / 3)

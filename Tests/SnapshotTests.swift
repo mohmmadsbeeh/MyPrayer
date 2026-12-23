@@ -72,7 +72,19 @@ final class SnapshotTests: XCTestCase {
         try await shoot(StatsView(), "2-stats")
         try await shoot(LockView(), "3-lock")
         try await shoot(HubView(), "4-hub")
-        try await shoot(Pushed { SunnahView() }, "4a-sunnah")
+        let store = SharedStore.shared
+        store.settings.sunnahReminders = true
+        store.settings.sunnahOff = []
+        store.settings.fajrAlarm = true
+        try await shoot(SunnahSheet().background(Theme.background), "4a-sunnah")
+        try await shoot(Pushed { FajrAlarmView() }, "4d-fajr")
+        try await shoot(RugScanView(mode: .wake) { _ in }, "4e-wake")
+        store.settings.travel = Travel(on: true, start: DayKey.of(Date()),
+                                       until: DayKey.calendar.date(byAdding: .day, value: 5, to: Date()).map(DayKey.of),
+                                       dhuhrAsr: .early, maghribIsha: .late)
+        try await shoot(TravelSheet().background(Theme.background), "4f-travel")
+        try await shoot(MainTabs(), "4g-today-travel")
+        store.settings.travel = Travel()
         try await shoot(Pushed { LearnView() }, "4b-learn")
         try await shoot(Pushed { GuideDetail(guide: Guide.all[1]) }, "4c-guide")
         try await shoot(PrayerTimeScreen(lock: ActiveLock(salah: .asr, day: DayKey.of(Date()), since: Date(), isTest: false)) {},

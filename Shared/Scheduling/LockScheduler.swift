@@ -71,9 +71,14 @@ enum LockScheduler {
     /// كل النوافذ التي تبدأ في يوم معيّن
     static func windows(on date: Date, settings: AppSettings, mosque: Mosque?) -> [LockWindow] {
         guard let day = PrayerTimesService.times(on: date, settings: settings) else { return [] }
-        return Salah.allCases.filter { settings.lockedPrayers.contains($0) }.compactMap { s in
-            guard let w = lockWindow(for: s, day: day, settings: settings, mosque: mosque) else { return nil }
-            return LockWindow(salah: s, day: DayKey.of(day.date), start: w.start, end: w.end)
+        let key = DayKey.of(day.date)
+        return Salah.allCases.compactMap { s in
+            // الجمع في السفر: قفل واحد للصلاتين
+            if settings.isJoinedElsewhere(s, day: key) { return nil }
+            let other = settings.jamPartner(of: s, day: key)
+            guard settings.lockedPrayers.contains(s) || other.map(settings.lockedPrayers.contains) == true,
+                  let w = lockWindow(for: s, day: day, settings: settings, mosque: mosque) else { return nil }
+            return LockWindow(salah: s, day: key, start: w.start, end: w.end)
         }
     }
 
@@ -226,7 +231,8 @@ enum LockScheduler {
 
     /// تسجيل صلاة من أي مكان مع فك القفل
     static func markPrayed(_ s: Salah, day: String, at place: PrayedWhere) {
-        SharedStore.shared.updateLog { $0.mark(s, day: day, at: place) }
+        let settings = SharedStore.shared.settings
+        SharedStore.shared.updateLog { $0.mark(s, day: day, at: place, settings: settings) }
         afterCheckIn(s, day: day)
     }
 

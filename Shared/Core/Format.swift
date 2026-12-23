@@ -67,6 +67,9 @@ enum Format {
 
     static func gregorian(_ d: Date) -> String { formatter("EEEE d MMMM", template: true).string(from: d) }
 
+    /// «الخميس، 24 ديسمبر» مختصراً
+    static func shortDate(_ d: Date) -> String { formatter("EEE d MMM", template: true).string(from: d) }
+
     static func monthYear(_ d: Date) -> String { formatter("MMMM y", template: true).string(from: d) }
 
     static func weekdayShort(_ d: Date) -> String { formatter("EEE", template: true).string(from: d) }

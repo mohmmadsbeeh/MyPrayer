@@ -162,16 +162,10 @@ struct SettingsView: View {
                     ForEach([5, 10, 15, 20, 30], id: \.self) { m in Text("\(m) دقيقة").tag(m) }
                 }
                 Toggle("تذكير قبل إقامة مسجدي", isOn: model.binding(\.iqamaNotify))
-                Toggle("منبّه الفجر المتكرر", isOn: model.binding(\.fajrAlarm))
-                if model.settings.fajrAlarm {
-                    Stepper("يتكرر \(model.settings.fajrAlarmRepeats) مرات كل ٥ دقائق",
-                            value: model.binding(\.fajrAlarmRepeats), in: 1...6)
-                }
             }
+            NavigationLink { FajrAlarmView() } label: { Label("منبّه الفجر", systemImage: "alarm.fill") }
         } header: {
             Text("التنبيهات")
-        } footer: {
-            Text("منبّه الفجر يعيد التنبيه حتى تضغط «صلّيت» أو يحين الشروق.")
         }
     }
 

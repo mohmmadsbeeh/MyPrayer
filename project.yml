@@ -21,7 +21,7 @@ settings:
     DEVELOPMENT_TEAM: ""
     CODE_SIGN_STYLE: Automatic
     MARKETING_VERSION: "1.1.0"
-    CURRENT_PROJECT_VERSION: "6"
+    CURRENT_PROJECT_VERSION: "7"
     TARGETED_DEVICE_FAMILY: "1"
     # غيّره إن كان مستخدماً في حسابك (يجب أن يبدأ بـ group.)
     APP_GROUP_ID: group.com.myprayer.shared
@@ -69,6 +69,8 @@ targets:
         CFBundleURLTypes:
           - CFBundleURLName: com.myprayer.app
             CFBundleURLSchemes: [myprayer]
+        NSCameraUsageDescription: لتصوير سجادة الصلاة وإيقاف منبّه الفجر. الصور تبقى على جهازك.
+        NSAlarmKitUsageDescription: ليوقظك منبّه الفجر حتى لو كان الجوال صامتاً.
         NSLocationWhenInUseUsageDescription: نحتاج موقعك لحساب أوقات الصلاة بدقة وإيجاد أقرب مسجد إليك.
     entitlements:
       path: App/MyPrayer.entitlements

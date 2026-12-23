@@ -18,7 +18,7 @@ class ShieldConfigurationExtension: ShieldConfigurationDataSource {
 
         let subtitle: String
         if let lock, !lock.isTest {
-            let name = lock.salah.name(on: DayKey.date(lock.day) ?? Date())
+            let name = SharedStore.shared.settings.checkInName(lock.salah, day: lock.day)
             subtitle = String(localized: "حان وقت صلاة \(name). صلِّ ثم سجّل صلاتك لتُفتح التطبيقات.")
         } else if lock?.isTest == true {
             subtitle = String(localized: "تجربة القفل. اضغط «صلّيت» لإنهائها من داخل صلاتي.")

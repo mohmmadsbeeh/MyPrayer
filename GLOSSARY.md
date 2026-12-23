@@ -40,6 +40,19 @@ _Avoid_: Skipped, failed
 The number of consecutive **On time** prayers, counted in prayers, not days.
 _Avoid_: Days in a row, chain
 
+## Travel and Fajr alarm
+
+**Travel Mode**:
+Days, chosen by the person, on which Dhuhr, Asr and Isha are shortened (qasr) and a pair may be joined (jam'). A joined pair has one **Lock**, at the time of the prayer it is prayed in, and one **Check-in** logs both.
+_Avoid_: Vacation mode
+
+**Fajr Alarm**:
+A system alarm that starts before Fajr and rings again until the Fajr **Check-in**, sunrise, or (if chosen) a **Rug Scan**.
+_Avoid_: Fajr notification
+
+**Rug Scan**:
+Pointing the camera at the person's registered prayer rug to end the **Fajr Alarm** for that day. It is not a **Check-in**.
+
 ## Lock
 
 **Lock**:

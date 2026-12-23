@@ -190,6 +190,23 @@ struct AppSettings: Codable, Equatable {
     var alerts: [String: SalahAlert] = [:]
     var fajrAlarm: Bool = false
     var fajrAlarmRepeats: Int = 3
+    /// كم دقيقة قبل الفجر يرنّ المنبّه
+    var fajrAlarmBefore: Int = 10
+    /// معرّف صوت الأذان للمنبّه (فارغ = نغمة iOS)
+    var fajrAlarmSound: String = ""
+    /// إيقاف المنبّه بتصوير السجادة
+    var fajrAlarmScan: Bool = false
+    /// منبّه iOS الحقيقي مسموح (AlarmKit)، فلا حاجة للإشعارات المتكررة
+    var fajrAlarmSystem: Bool = false
+
+    // السنن
+    var sunnahReminders: Bool = false
+    /// وقت التذكير بالدقائق من منتصف الليل: قيام الليل والضحى والوتر
+    var sunnahTimes: [String: Int] = [:]
+    /// تذكيرات مطفأة
+    var sunnahOff: Set<String> = ["rawatib"]
+
+    var travel = Travel()
 
     // القفل
     var lockEnabled: Bool = false
@@ -234,6 +251,14 @@ struct AppSettings: Codable, Equatable {
             ?? Self.migratedAlerts(notify: adhanNotify, sound: adhanSound)
         fajrAlarm = v(.fajrAlarm, d.fajrAlarm)
         fajrAlarmRepeats = v(.fajrAlarmRepeats, d.fajrAlarmRepeats)
+        fajrAlarmBefore = v(.fajrAlarmBefore, d.fajrAlarmBefore)
+        fajrAlarmSound = v(.fajrAlarmSound, d.fajrAlarmSound)
+        fajrAlarmScan = v(.fajrAlarmScan, d.fajrAlarmScan)
+        fajrAlarmSystem = v(.fajrAlarmSystem, d.fajrAlarmSystem)
+        sunnahReminders = v(.sunnahReminders, d.sunnahReminders)
+        sunnahTimes = v(.sunnahTimes, d.sunnahTimes)
+        sunnahOff = v(.sunnahOff, d.sunnahOff)
+        travel = v(.travel, d.travel)
         lockEnabled = v(.lockEnabled, d.lockEnabled)
         lockTrigger = v(.lockTrigger, d.lockTrigger)
         lockDelayMinutes = v(.lockDelayMinutes, d.lockDelayMinutes)
@@ -428,6 +453,16 @@ enum DayKey {
         let p = key.split(separator: "-").compactMap { Int($0) }
         guard p.count == 3 else { return nil }
         return calendar.date(from: DateComponents(year: p[0], month: p[1], day: p[2]))
+    }
+
+    /// دقائق منذ منتصف الليل
+    static func minute(of date: Date) -> Int {
+        let c = calendar.dateComponents([.hour, .minute], from: date)
+        return (c.hour ?? 0) * 60 + (c.minute ?? 0)
+    }
+
+    static func date(_ day: Date, minute: Int) -> Date? {
+        calendar.date(bySettingHour: (minute / 60) % 24, minute: minute % 60, second: 0, of: day)
     }
 
     static func todayPrefix(_ date: Date = Date()) -> String { of(date) }
