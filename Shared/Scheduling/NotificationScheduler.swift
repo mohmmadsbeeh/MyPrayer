@@ -12,6 +12,8 @@ enum NotificationScheduler {
     private static let timeEndedPrefix = "salati.timeended."
     /// في userInfo لإشعار الأذان: معرّف الصوت لتشغيل الأذان كاملاً داخل التطبيق
     static let adhanVoiceKey = "adhanVoice"
+    /// في userInfo لتذكير الورد: الضغط يفتح المصحف
+    static let wirdKey = "wird"
 
     static func requestPermission() async -> Bool {
         (try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge])) ?? false
@@ -101,6 +103,8 @@ enum NotificationScheduler {
         let actionable: Bool
         /// صوت الأذان الكامل الذي يُشغَّل داخل التطبيق عند فتح الإشعار
         var adhanVoice: String? = nil
+        /// يفتح ورد القرآن عند الضغط
+        var opensWird = false
     }
 
     /// صوت إشعار الأذان حسب تنبيه الصلاة؛ صوت خاص محذوف يرجع للصوت الافتراضي
@@ -116,7 +120,7 @@ enum NotificationScheduler {
     }
 
     /// يبني قائمة الإشعارات (دالة نقية قابلة للاختبار). الحد الأقصى في iOS هو 64 إشعاراً معلّقاً.
-    static func plan(now: Date, settings: AppSettings, mosque: Mosque?, log: PrayerLog, sunnah: [String: Set<String>] = [:], days: Int = 6, limit: Int = 60,
+    static func plan(now: Date, settings: AppSettings, mosque: Mosque?, log: PrayerLog, sunnah: [String: Set<String>] = [:], quran: QuranState = QuranState(), days: Int = 6, limit: Int = 60,
                      clipExists: (String) -> Bool = AdhanLibrary.clipExists) -> [Planned] {
         guard settings.notificationsEnabled, settings.hasLocation else { return [] }
         let cal = DayKey.calendar
@@ -131,6 +135,11 @@ enum NotificationScheduler {
                 for r in Sunnah.reminders(day: day, settings: settings, done: sunnah) where r.date > now {
                     out.append(Planned(id: "\(prefix)sunnah.\(r.id)", title: r.title, body: r.body, date: r.date,
                                        sound: .tone, salah: nil, day: nil, actionable: false))
+                }
+                if let m = quran.reminder, !quran.isDone(dayKey), let at = DayKey.date(day.date, minute: m), at > now {
+                    out.append(Planned(id: "\(prefix)wird.\(dayKey)", title: String(localized: "وردك من القرآن"),
+                                       body: String(localized: "بقي لك \(quran.goal - quran.readCount(dayKey)) من صفحات اليوم."),
+                                       date: at, sound: .tone, salah: nil, day: nil, actionable: false, opensWird: true))
                 }
             }
             for s in Salah.allCases {
@@ -195,7 +204,7 @@ enum NotificationScheduler {
     static func reschedule(now: Date = Date(), completion: (() -> Void)? = nil) {
         let center = UNUserNotificationCenter.current()
         let st = SharedStore.shared
-        let planned = plan(now: now, settings: st.settings, mosque: st.mosque, log: st.log, sunnah: st.sunnah)
+        let planned = plan(now: now, settings: st.settings, mosque: st.mosque, log: st.log, sunnah: st.sunnah, quran: st.quran)
         center.getPendingNotificationRequests { pending in
             let ours = pending.map(\.identifier).filter { $0.hasPrefix(prefix) }
             center.removePendingNotificationRequests(withIdentifiers: ours)
@@ -210,6 +219,7 @@ enum NotificationScheduler {
                 case .clip(let file): c.sound = UNNotificationSound(named: UNNotificationSoundName(file))
                 }
                 c.interruptionLevel = .timeSensitive
+                if p.opensWird { c.userInfo = [wirdKey: true] }
                 if p.actionable, let s = p.salah, let day = p.day {
                     c.categoryIdentifier = prayedCategory
                     var info: [String: Any] = ["salah": s.rawValue, "day": day]

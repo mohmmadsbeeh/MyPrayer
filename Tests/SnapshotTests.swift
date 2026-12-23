@@ -37,7 +37,8 @@ final class SnapshotTests: XCTestCase {
         try XCTUnwrap(image?.pngData()).write(to: folder.appendingPathComponent("\(name).png"))
     }
 
-    private func shoot<V: View>(_ view: V, _ name: String, wait: Double = 2.5) async throws {
+    private func shoot<V: View>(_ view: V, _ name: String, wait: Double = 2.5,
+                                before: ((UIWindow) -> Void)? = nil) async throws {
         let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
         let window = UIWindow(windowScene: scene)
         window.overrideUserInterfaceStyle = .dark
@@ -52,6 +53,10 @@ final class SnapshotTests: XCTestCase {
                 .tint(Theme.brand))
         window.makeKeyAndVisible()
         try await Task.sleep(for: .seconds(wait))
+        if let before {
+            before(window)
+            try await Task.sleep(for: .milliseconds(400))
+        }
         // CI يلتقط الشاشة الحقيقية (drawHierarchy لا يرسم شريط التنقل)؛ وإلا نرسمها هنا
         let want = folder.appendingPathComponent("\(name).want")
         try Data().write(to: want)
@@ -94,6 +99,7 @@ final class SnapshotTests: XCTestCase {
         try await shoot(Pushed { SettingsView() }, "8-pushed-settings")
         try await shoot(Pushed { QiblaView() }, "9-pushed-qibla")
         try await shootAdhkar()
+        try await shootQuran()
         // الأخيرة: سؤال إذن الكاميرا يغطي ما بعدها
         try await shoot(RugScanView(mode: .wake) { _ in }, "z-wake")
     }
@@ -116,6 +122,36 @@ final class SnapshotTests: XCTestCase {
         last.tap()
         last.advance()
         try await shoot(AdhkarView(salah: .fajr, day: today, adhkar: last) {}, "a4-adhkar-done")
+    }
+
+    /// الفهرس، صفحات القراءة، وتقليب الصفحة: التالية يجب أن تظهر من اليسار
+    private func shootQuran() async throws {
+        let store = SharedStore.shared
+        try await shoot(Pushed { QuranView() }, "q1-home-new")
+        var q = QuranState()
+        q.page = 293
+        q.wirdPage = 43
+        q.read = [DayKey.of(Date()): [41, 42]]
+        q.bookmarks = [261, 2140]
+        store.quran = q
+        try await shoot(Pushed { QuranView() }, "q2-home")
+        try await shoot(WirdSheet().background(Theme.background), "q3-wird")
+        try await shoot(ReciterSheet(sura: Quran.shared.suras[1]).background(Theme.background), "q4-reciter")
+        try await shoot(QuranReader(target: ReaderTarget(page: 1)), "q5-page1")
+        try await shoot(QuranReader(target: ReaderTarget(page: 42, ayah: 261)), "q6-page42")
+        try await shoot(QuranReader(target: ReaderTarget(page: 604)), "q7-page604")
+        try await shoot(QuranReader(target: ReaderTarget(page: 77)), "q8-swipe", wait: 2.5) { window in
+            // نصف سحبة نحو الصفحة التي على اليسار
+            guard let pager = Self.find(UIScrollView.self, in: window, where: { !($0 is UITextView) && $0.bounds.width > 300 && $0.contentSize.width > $0.bounds.width })
+            else { return }
+            pager.setContentOffset(CGPoint(x: pager.contentOffset.x - pager.bounds.width / 2, y: 0), animated: false)
+        }
+    }
+
+    private static func find<T: UIView>(_ type: T.Type, in v: UIView, where ok: (T) -> Bool) -> T? {
+        if let t = v as? T, ok(t) { return t }
+        for s in v.subviews { if let hit = find(type, in: s, where: ok) { return hit } }
+        return nil
     }
 
     /// رأس الشاشة وشريط الأداة وصورة الحجب في كل صلاة

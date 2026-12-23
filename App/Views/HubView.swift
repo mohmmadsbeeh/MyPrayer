@@ -3,7 +3,7 @@ import SwiftUI
 /// وجهات صفحة «المزيد». أي منها يمكن تثبيته في شاشة اليوم.
 enum HubItem: String, CaseIterable, Identifiable {
     case sunnah, travel, fajr, lock, learn
-    case adhkar, qibla, calendar
+    case quran, adhkar, qibla, calendar
     case progress, mosque
 
     enum Group: CaseIterable {
@@ -38,7 +38,7 @@ enum HubItem: String, CaseIterable, Identifiable {
     var group: Group {
         switch self {
         case .sunnah, .travel, .fajr, .lock, .learn: return .prayer
-        case .adhkar, .qibla, .calendar: return .dhikr
+        case .quran, .adhkar, .qibla, .calendar: return .dhikr
         case .progress, .mosque: return .progress
         }
     }
@@ -50,6 +50,7 @@ enum HubItem: String, CaseIterable, Identifiable {
         case .fajr: return "منبّه الفجر"
         case .lock: return "القفل"
         case .learn: return "تعلّم"
+        case .quran: return "القرآن"
         case .adhkar: return "الأذكار"
         case .qibla: return "القبلة"
         case .calendar: return "التقويم"
@@ -65,6 +66,7 @@ enum HubItem: String, CaseIterable, Identifiable {
         case .fajr: return "alarm.fill"
         case .lock: return "lock.fill"
         case .learn: return "lightbulb.fill"
+        case .quran: return "book.fill"
         case .adhkar: return "circle.dotted"
         case .qibla: return "location.north.fill"
         case .calendar: return "calendar"
@@ -104,6 +106,7 @@ struct HubLink<Label: View>: View {
                 }
         case .sunnah: Button { open = true } label: { label }.sheet(isPresented: $open) { SunnahSheet() }
         case .travel: Button { open = true } label: { label }.sheet(isPresented: $open) { TravelSheet() }
+        case .quran: NavigationLink { QuranView() } label: { label }
         case .fajr: NavigationLink { FajrAlarmView() } label: { label }
         case .learn: NavigationLink { LearnView() } label: { label }
         case .qibla: NavigationLink { QiblaView() } label: { label }

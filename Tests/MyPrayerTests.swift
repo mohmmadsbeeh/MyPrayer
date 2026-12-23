@@ -1,5 +1,7 @@
 import AVFoundation
 import CoreGraphics
+import CryptoKit
+import UIKit
 import XCTest
 @testable import MyPrayer
 
@@ -778,5 +780,138 @@ final class FajrAlarmTests: XCTestCase {
         XCTAssertEqual(RugMatcher.score(distance: 0.3, threshold: 0.5), 1)
         XCTAssertEqual(RugMatcher.score(distance: 1.2, threshold: 0.5), 0)
         XCTAssertEqual(RugMatcher.score(distance: 0.75, threshold: 0.5), 0.5, accuracy: 0.001)
+    }
+}
+
+final class QuranTests: XCTestCase {
+    private let quran = Quran.shared
+
+    /// رخصة تنزيل: النص يُنسخ كما هو
+    func testTextIsVerbatim() {
+        let hash = SHA256.hash(data: Quran.data("quran-uthmani", "txt")).map { String(format: "%02x", $0) }.joined()
+        XCTAssertEqual(hash, "7f30c647331a61100ebf24a80507dc0fcdd9f2df97f1312b5b2dfcb982a7f326")
+    }
+
+    func testStructure() {
+        XCTAssertEqual(quran.suras.count, 114)
+        XCTAssertEqual(quran.text.count, 6236)
+        XCTAssertEqual(quran.plain.count, 6236)
+        XCTAssertEqual(quran.juz.count, 30)
+        XCTAssertEqual(quran.quarters.count, 240)
+        XCTAssertEqual(quran.pages.count, QuranState.pages)
+        XCTAssertEqual(quran.suras.last?.range.upperBound, 6236)
+        // الصفحات تغطي كل الآيات بلا تكرار
+        XCTAssertEqual((1...604).flatMap { Array(quran.ayahs(onPage: $0)) }, Array(0..<6236))
+    }
+
+    func testPlaces() {
+        // آية الكرسي: 2:255، صفحة 42، الجزء 3، الحزب 5
+        let kursi = quran.suras[1].start + 254
+        XCTAssertEqual(quran.sura(of: kursi).id, 2)
+        XCTAssertEqual(quran.number(of: kursi), 255)
+        XCTAssertEqual(quran.page(of: kursi), 42)
+        XCTAssertEqual(quran.juz(of: kursi), 3)
+        XCTAssertEqual(quran.hizb(of: kursi), 5)
+        XCTAssertEqual(quran.page(of: 6235), 604)
+        XCTAssertEqual(quran.reference(kursi), "البقرة ٢٥٥")
+    }
+
+    /// البسملة سطر وحدها في 112 سورة، ولا يضيع حرف بين القسمين
+    func testBasmalaSplit() {
+        let split = quran.suras.filter { quran.basmala($0.start) != nil }
+        XCTAssertEqual(split.count, 112)
+        XCTAssertNil(quran.basmala(0))
+        XCTAssertNil(quran.basmala(quran.suras[8].start))
+        for s in split {
+            let joined = (quran.basmala(s.start) ?? "") + " " + quran.body(s.start)
+            XCTAssertEqual(Array(joined.utf16), Array(quran.text[s.start].utf16))
+        }
+        for i in stride(from: 1, to: 6236, by: 97) where quran.number(of: i) > 1 { XCTAssertEqual(quran.body(i), quran.text[i]) }
+    }
+
+    func testTimingsMatchEveryAyah() {
+        for r in Reciter.allCases {
+            let t = AyahTimings.of(r)
+            for s in quran.suras {
+                XCTAssertEqual(t.count(s.id), s.count, "\(r) \(s.id)")
+                XCTAssertEqual(t.start(s.id, 1), 0)
+                for a in 1...s.count {
+                    XCTAssertEqual(t.ayah(s.id, at: t.start(s.id, a)), a, "\(r) \(s.id):\(a)")
+                    XCTAssertGreaterThan(t.end(s.id, a), t.start(s.id, a))
+                }
+                XCTAssertEqual(t.ayah(s.id, at: 99_999), s.count)
+            }
+            XCTAssertGreaterThan(r.bytes(2), 50_000_000)
+        }
+        XCTAssertEqual(Reciter.tarabulsi.remoteURL(2).absoluteString, "https://cdn.mp3quran.net/audio/ahmad-tarabulsi/r2/002.mp3")
+    }
+
+    func testSearch() {
+        XCTAssertEqual(quran.search("سورة البقره").suras.map(\.id), [2])
+        XCTAssertEqual(quran.search("كرسيه").ayahs, [quran.suras[1].start + 254])
+        XCTAssertEqual(quran.search("الصلاة خير").ayahs, [])
+        XCTAssertGreaterThan(quran.search("الصلاه").ayahs.count, 40)
+        // البسملة لا تُعدّ في أول كل سورة
+        XCTAssertLessThan(quran.search("بسم الله الرحمن").ayahs.count, 4)
+        let n = quran.search("٥٠")
+        XCTAssertEqual(n.page, 50)
+        XCTAssertEqual(n.suras.map(\.id), [50])
+        XCTAssertTrue(quran.search("  ").isEmpty)
+        XCTAssertNil(quran.search("999999999999999999999999").page)
+    }
+
+    func testWirdKeepsItsPlace() {
+        var q = QuranState()
+        q.markRead(1, day: "2026-03-10")
+        q.markRead(2, day: "2026-03-10")
+        q.markRead(2, day: "2026-03-10")
+        XCTAssertEqual(q.wirdPage, 3)
+        XCTAssertEqual(q.readCount("2026-03-10"), 2)
+        // سورة الكهف: تُحسب في اليوم ولا تنقل الورد
+        q.markRead(293, day: "2026-03-10")
+        XCTAssertEqual(q.wirdPage, 3)
+        XCTAssertEqual(q.readCount("2026-03-10"), 3)
+        // صفحة مرّ عليها بسرعة لا توقف الورد
+        q.markRead(4, day: "2026-03-10")
+        XCTAssertEqual(q.wirdPage, 5)
+        XCTAssertTrue(q.isDone("2026-03-10"))
+        q.wirdPage = 604
+        q.markRead(604, day: "2026-03-11")
+        XCTAssertEqual(q.wirdPage, 1)
+        XCTAssertEqual(q.khatmas, 1)
+        XCTAssertEqual(QuranState.khatmaDays(goal: 20), 31)
+    }
+
+    func testReminderStopsWhenDone() {
+        let now = PrayerTimesTests.date(2026, 3, 10, 0, 0)
+        var q = QuranState()
+        func wird() -> [NotificationScheduler.Planned] {
+            NotificationScheduler.plan(now: now, settings: PrayerTimesTests.settings(), mosque: nil, log: PrayerLog(), quran: q)
+                .filter(\.opensWird)
+        }
+        XCTAssertTrue(wird().isEmpty)
+        q.reminder = 21 * 60
+        XCTAssertEqual(wird().map(\.date), [PrayerTimesTests.date(2026, 3, 10, 21), PrayerTimesTests.date(2026, 3, 11, 21)])
+        q.read["2026-03-10"] = [1, 2, 3, 4]
+        XCTAssertEqual(wird().map(\.date), [PrayerTimesTests.date(2026, 3, 11, 21)])
+    }
+
+    func testStateSurvivesBackupAndOldData() throws {
+        let store = SharedStore.shared
+        defer { store.eraseAll() }
+        var q = QuranState()
+        q.toggleBookmark(261)
+        q.wirdPage = 43
+        store.quran = q
+        let data = try JSONEncoder().encode(store.makeBackup())
+        store.quran = QuranState()
+        store.restore(try JSONDecoder().decode(SharedStore.Backup.self, from: data))
+        XCTAssertEqual(store.quran, q)
+        XCTAssertEqual(try JSONDecoder().decode(QuranState.self, from: Data("{\"goal\":10}".utf8)).goal, 10)
+    }
+
+    @MainActor
+    func testReaderFontsAreBundled() {
+        XCTAssertNotNil(UIFont(name: "AmiriQuran-Regular", size: 20))
     }
 }

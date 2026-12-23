@@ -16,6 +16,9 @@ final class AppModel {
     private(set) var streakRun: Streaks.Run
     private(set) var mosque: Mosque?
     private(set) var sunnah: [String: Set<String>]
+    private(set) var quran: QuranState
+    /// صفحة المصحف المطلوب فتحها (شاشة القراءة فوق كل التبويبات)
+    var reader: ReaderTarget?
     private(set) var selection: FamilyActivitySelection
     private(set) var activeLock: ActiveLock?
     private(set) var screenTimeStatus: AuthorizationStatus
@@ -30,6 +33,7 @@ final class AppModel {
         streakRun = Streaks.run(log: store.log)
         mosque = store.mosque
         sunnah = store.sunnah
+        quran = store.quran
         selection = store.selection
         activeLock = store.activeLock
         screenTimeStatus = AuthorizationCenter.shared.authorizationStatus
@@ -64,6 +68,7 @@ final class AppModel {
         setLog(store.log)
         mosque = store.mosque
         sunnah = store.sunnah
+        quran = store.quran
         refresh()
     }
 
@@ -211,6 +216,25 @@ final class AppModel {
         store.sunnah = sunnah
         if settings.sunnahReminders { NotificationScheduler.reschedule() }
     }
+
+    // MARK: Quran
+
+    func updateQuran(_ change: (inout QuranState) -> Void) {
+        let old = quran
+        change(&quran)
+        guard quran != old else { return }
+        store.quran = quran
+        let today = DayKey.of(Date())
+        // التذكير يُلغى لليوم الذي اكتمل ورده
+        if quran.reminder != old.reminder || (quran.reminder != nil && quran.isDone(today) != old.isDone(today)) {
+            NotificationScheduler.reschedule()
+        }
+    }
+
+    func openQuran(page: Int, ayah: Int? = nil) { reader = ReaderTarget(page: page, ayah: ayah) }
+
+    /// من حيث توقّف الورد
+    func openWird() { openQuran(page: quran.wirdPage ?? quran.page ?? 1) }
 
     // MARK: Pinned tiles
 
@@ -453,6 +477,10 @@ final class AppModel {
         setLog(PrayerLog())
         mosque = nil
         sunnah = [:]
+        QuranPlayer.shared.stop()
+        QuranAudio.shared.deleteAll()
+        reader = nil
+        quran = QuranState()
         selection = FamilyActivitySelection()
         activeLock = nil
         WidgetCenter.shared.reloadAllTimelines()

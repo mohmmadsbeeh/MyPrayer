@@ -7,11 +7,14 @@ import WidgetKit
 extension Notification.Name {
     static let prayerLoggedExternally = Notification.Name("prayerLoggedExternally")
     static let checkInRequested = Notification.Name("checkInRequested")
+    static let wirdRequested = Notification.Name("wirdRequested")
 }
 
 /// طلب فتح نافذة التسجيل من إشعار أو أداة (يبقى محفوظاً إن وصل قبل أن تجهز الواجهة)
 enum PendingCheckIn {
     static var value: MarkTarget.Key?
+    /// ضُغط تذكير الورد: يُفتح المصحف حين تجهز الواجهة
+    static var wird = false
 
     static func set(_ s: Salah, day: String) {
         value = .init(salah: s, day: day)
@@ -47,6 +50,12 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
         }
         Self.scheduleRefresh()
         return true
+    }
+
+    /// تنزيل سورة اكتمل والتطبيق مغلق
+    func application(_ application: UIApplication, handleEventsForBackgroundURLSession identifier: String,
+                     completionHandler: @escaping () -> Void) {
+        QuranAudio.shared.backgroundDone = completionHandler
     }
 
     /// تجديد التنبيهات في الخلفية حتى لو لم يُفتح التطبيق (iOS يحدد التوقيت الفعلي)
@@ -102,6 +111,10 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
             completionHandler()
             return
         }
+        if info[NotificationScheduler.wirdKey] != nil {
+            PendingCheckIn.wird = true
+            NotificationCenter.default.post(name: .wirdRequested, object: nil)
+        }
         if [NotificationScheduler.actionPrayed, UNNotificationDefaultActionIdentifier].contains(response.actionIdentifier),
            let raw = info["salah"] as? String, let s = Salah(rawValue: raw), let day = info["day"] as? String {
             PendingCheckIn.set(s, day: day)
@@ -134,6 +147,7 @@ struct MyPrayerApp: App {
                         UNUserNotificationCenter.current()
                             .removeDeliveredNotifications(withIdentifiers: [NotificationScheduler.shieldCheckInID])
                         if let k = PendingCheckIn.take() { model.requestCheckIn(k.salah, day: k.day) }
+                        openWird()
                         if model.settings.hasLocation, !model.settings.manualLocation { location.request() }
                     } else if phase == .background {
                         AppDelegate.scheduleRefresh()
@@ -142,11 +156,18 @@ struct MyPrayerApp: App {
                 .onReceive(NotificationCenter.default.publisher(for: .prayerLoggedExternally)) { _ in
                     model.reloadFromStore()
                 }
+                .onReceive(NotificationCenter.default.publisher(for: .wirdRequested)) { _ in openWird() }
                 .onReceive(NotificationCenter.default.publisher(for: .checkInRequested)) { _ in
                     if let k = PendingCheckIn.take() { model.requestCheckIn(k.salah, day: k.day) }
                 }
                 .onOpenURL { PendingCheckIn.handle($0) }
         }
+    }
+
+    private func openWird() {
+        guard PendingCheckIn.wird else { return }
+        PendingCheckIn.wird = false
+        model.openWird()
     }
 }
 
@@ -270,6 +291,7 @@ enum AppTab: CaseIterable, Hashable {
 }
 
 struct MainTabs: View {
+    @Environment(AppModel.self) private var model
     @State private var tab: AppTab = .today
 
     init() {
@@ -284,6 +306,7 @@ struct MainTabs: View {
     }
 
     var body: some View {
+        @Bindable var model = model
         // تبويب واحد يُبنى في كل مرة، والتنقل فوري بلا حركة
         Group {
             switch tab {
@@ -299,12 +322,14 @@ struct MainTabs: View {
         .overlay(alignment: .bottom) {
             VStack(spacing: 8) {
                 AdhanBar()
+                QuranBar()
                 UndoBar()
             }
             .padding(.bottom, 8)
         }
         .safeAreaInset(edge: .bottom, spacing: 0) { TabPill(selection: $tab) }
         .ignoresSafeArea(.keyboard)
+        .fullScreenCover(item: $model.reader) { t in QuranReader(target: t).preferredColorScheme(.dark).tint(Theme.brand) }
     }
 }
 

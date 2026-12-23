@@ -217,6 +217,8 @@ final class AdhanPlayer {
         stop()
         guard let url = preview ? (AdhanLibrary.fullURL(voice) ?? AdhanLibrary.clipURL(voice)) : AdhanLibrary.fullURL(voice)
         else { return }
+        // التلاوة تسكت للأذان
+        QuranPlayer.shared.pause()
         let session = AVAudioSession.sharedInstance()
         try? session.setCategory(respectSilent ? .soloAmbient : .playback, mode: .default)
         try? session.setActive(true)
