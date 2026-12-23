@@ -96,7 +96,9 @@ struct HubLink<Label: View>: View {
         case .adhkar:
             Button { open = true } label: { label }
                 .fullScreenCover(isPresented: $open) {
-                    AdhkarView(salah: PrayerTimesService.current(at: Date(), settings: model.settings),
+                    AdhkarView(salah: PrayerTimesService.current(at: Date(), settings: model.settings).map {
+                                   model.settings.checkInTarget($0, day: DayKey.of(Date()), log: model.log) ?? $0
+                               },
                                day: DayKey.of(Date())) { open = false }
                         .preferredColorScheme(.dark)
                 }

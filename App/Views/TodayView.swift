@@ -137,13 +137,13 @@ private struct NowCard: View {
         let key = DayKey.of(now)
         let current = PrayerTimesService.current(at: now, settings: settings)
         let next = PrayerTimesService.next(after: now, settings: settings)
-        let pending = current.flatMap { model.prayed($0, day: key) == nil && !model.isMissed($0, day: key) ? $0 : nil }
+        let pending = current.flatMap { settings.checkInTarget($0, day: key, log: model.log) }.flatMap { model.prayed($0, day: key) == nil && !model.isMissed($0, day: key) ? $0 : nil }
 
         HStack(spacing: 12) {
             if let s = pending, let day = model.times(on: now) {
                 let end = PrayerTimesService.endTime(s, day: day, settings: settings)
                 let ended = now >= end
-                text(ended ? "سجّل صلاة \(s.name(on: now))" : "\(s.name(on: now)) الآن") {
+                text(ended ? "سجّل صلاة \(settings.checkInName(s, day: key))" : "\(settings.checkInName(s, day: key)) الآن") {
                     if ended {
                         Text("خرج وقتها ولم تُسجَّل")
                     } else {

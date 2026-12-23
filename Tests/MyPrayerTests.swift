@@ -681,6 +681,15 @@ final class TravelTests: XCTestCase {
         XCTAssertNil(log.mark(.dhuhr, day: "2026-03-20", at: .home, settings: settings(.early)))
     }
 
+    func testCheckInTargetFollowsJam() {
+        var log = PrayerLog()
+        XCTAssertEqual(settings(.early).checkInTarget(.asr, day: day, log: log), .dhuhr)
+        XCTAssertNil(settings(.late).checkInTarget(.dhuhr, day: day, log: log))
+        XCTAssertEqual(settings(.late).checkInTarget(.asr, day: day, log: log), .asr)
+        log.markMissed(.dhuhr, day: day)
+        XCTAssertEqual(settings(.early).checkInTarget(.asr, day: day, log: log), .asr)
+    }
+
     func testNoTravelChangesNothing() throws {
         let s = PrayerTimesTests.settings()
         let d = try times(s)

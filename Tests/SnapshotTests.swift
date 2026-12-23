@@ -78,7 +78,6 @@ final class SnapshotTests: XCTestCase {
         store.settings.fajrAlarm = true
         try await shoot(SunnahSheet().background(Theme.background), "4a-sunnah")
         try await shoot(Pushed { FajrAlarmView() }, "4d-fajr")
-        try await shoot(RugScanView(mode: .wake) { _ in }, "4e-wake")
         store.settings.travel = Travel(on: true, start: DayKey.of(Date()),
                                        until: DayKey.calendar.date(byAdding: .day, value: 5, to: Date()).map(DayKey.of),
                                        dhuhrAsr: .early, maghribIsha: .late)
@@ -95,6 +94,8 @@ final class SnapshotTests: XCTestCase {
         try await shoot(Pushed { SettingsView() }, "8-pushed-settings")
         try await shoot(Pushed { QiblaView() }, "9-pushed-qibla")
         try await shootAdhkar()
+        // الأخيرة: سؤال إذن الكاميرا يغطي ما بعدها
+        try await shoot(RugScanView(mode: .wake) { _ in }, "z-wake")
     }
 
     /// صفحة الأذكار: وسط العدّ، البداية (3 حبّات)، الذكر الطويل، والنهاية

@@ -62,7 +62,7 @@ struct ArcDial<Center: View>: View {
     var body: some View {
         GeometryReader { g in
             let geo = Geometry(size: g.size, flip: direction == .rightToLeft)
-            ZStack(alignment: .topLeading) {
+            ZStack {
                 Path { p in
                     p.addLines(stride(from: 0, through: 1, by: 0.02).map { geo.point($0) })
                 }
@@ -87,6 +87,7 @@ struct ArcDial<Center: View>: View {
 
                 ForEach(knobs) { k in knob(k, geo) }
             }
+            .frame(width: g.size.width, height: g.size.height)
             .coordinateSpace(name: "arc")
         }
         .aspectRatio(2.1, contentMode: .fit)
@@ -114,9 +115,9 @@ struct ArcDial<Center: View>: View {
             .font(.app(.caption, .medium))
             .foregroundStyle(.white.opacity(0.92))
             .fixedSize()
-            .alignmentGuide(.leading) { d in side > 0.12 ? 0 : (side < -0.12 ? d.width : d.width / 2) }
-            .alignmentGuide(.top) { d in d.height / 2 }
-            .offset(x: p.x, y: p.y)
+            // إطار بلا حجم: النص يمتد من طرفه القريب من القوس ولا يغيّر حجم الرسم
+            .frame(width: 0, height: 0, alignment: side > 0.12 ? .leading : (side < -0.12 ? .trailing : .center))
+            .position(p)
     }
 
     private func endCaption(_ text: String, _ p: CGPoint) -> some View {

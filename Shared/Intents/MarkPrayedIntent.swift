@@ -35,7 +35,8 @@ struct MarkCurrentPrayerIntent: AppIntent {
     func perform() async throws -> some IntentResult & ProvidesDialog {
         let settings = SharedStore.shared.settings
         let now = Date()
-        guard let s = PrayerTimesService.current(at: now, settings: settings) else {
+        guard let s = PrayerTimesService.current(at: now, settings: settings)
+            .flatMap({ settings.checkInTarget($0, day: DayKey.of(now), log: SharedStore.shared.log) }) else {
             return .result(dialog: "لم يدخل وقت أي صلاة بعد.")
         }
         LockScheduler.markPrayed(s, day: DayKey.of(now), at: LockScheduler.quickPlace(s, day: DayKey.of(now)))

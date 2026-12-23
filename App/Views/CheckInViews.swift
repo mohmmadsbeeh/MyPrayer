@@ -213,7 +213,7 @@ struct CheckInSheet: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             VStack(alignment: .leading, spacing: 2) {
-                Text("صلاة \(target.salah.name(on: date))").font(.app(.title2, .bold))
+                Text("صلاة \(target.isLate ? target.salah.name(on: date) : model.settings.checkInName(target.salah, day: target.day))").font(.app(.title2, .bold))
                 Text(target.isLate ? String(localized: "خرج وقتها") : Format.gregorian(date))
                     .font(.app(.subheadline))
                     .foregroundStyle(Theme.paperMute)

@@ -58,6 +58,14 @@ extension AppSettings {
     /// مجموعة إلى غيرها: بلا قفل خاص بها
     func isJoinedElsewhere(_ s: Salah, day: String) -> Bool { jam(s, day: day) != nil && jamPartner(of: s, day: day) == nil }
 
+    /// ما يُسجَّل الآن مع الجمع: في التقديم الأولى ما دامت بلا تسجيل، وفي التأخير لا شيء حتى يدخل وقت الثانية
+    func checkInTarget(_ current: Salah, day: String, log: PrayerLog) -> Salah? {
+        guard let j = jam(current, day: day) else { return current }
+        if j.mode == .early, current == j.second, log.prayed(j.first, day: day) == nil, !log.isMissed(j.first, day: day) { return j.first }
+        if j.mode == .late, current == j.first { return nil }
+        return current
+    }
+
     /// «الظهر والعصر» عند الجمع، وإلا اسم الصلاة
     func checkInName(_ s: Salah, day: String) -> String {
         let date = DayKey.date(day) ?? Date()
