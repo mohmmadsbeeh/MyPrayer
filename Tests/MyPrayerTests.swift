@@ -884,9 +884,12 @@ final class QuranTests: XCTestCase {
         }
         XCTAssertEqual(Reciter.luhaidan.suraCount, 114)
         XCTAssertGreaterThan(Reciter.luhaidan.bytes(2), 50_000_000)
-        XCTAssertEqual(Reciter.khedr.suraCount, 53)
+        XCTAssertEqual(Reciter.khedr.suraCount, 51)
         XCTAssertTrue(Reciter.khedr.has(20))
         XCTAssertFalse(Reciter.khedr.has(2))
+        // تسجيلا الأعراف ومحمد ناقصان، فلا يُعرضان
+        XCTAssertFalse(Reciter.khedr.has(7))
+        XCTAssertFalse(Reciter.khedr.has(47))
         XCTAssertEqual(Reciter.khedr.remoteURL(20).absoluteString, "https://archive.org/download/012_20221105_202211/020.mp3")
     }
 
