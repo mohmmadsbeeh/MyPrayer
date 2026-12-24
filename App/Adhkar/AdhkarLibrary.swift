@@ -200,11 +200,11 @@ struct DhikrText: View {
             for (i, a) in ayahs.enumerated() {
                 out = out + Text(verbatim: a.text).font(font)
                 if let n = a.number, ayahs.count > 1 || !closes || !opens {
-                    out = out + Text(verbatim: " \u{06DD}" + Quran.digits(n)).font(font).foregroundColor(Theme.gold)
+                    out = out + Text(verbatim: "\u{00A0}\u{06DD}" + Quran.digits(n)).font(font).foregroundColor(Theme.gold)
                 }
                 if i < ayahs.count - 1 { out = out + Text(verbatim: " ") }
             }
-            return closes ? out + mark("﴾") : out
+            return closes ? out + mark("\u{2060}﴾") : out
         }
     }
 }

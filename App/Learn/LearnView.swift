@@ -292,7 +292,7 @@ private struct ArchHall: View {
                                            startPoint: .zero, endPoint: CGPoint(x: 0, y: h)))
             let floor = h * 0.74
             // العقود تصغر كلما ابتعدت (إلى يسار البطاقة، بعيداً عن النص)
-            for (x, k) in [(0.46, 1.0), (0.26, 0.86), (0.09, 0.74)] {
+            for (x, k) in [(0.38, 1.0), (0.22, 0.86), (0.08, 0.74)] {
                 let aw = w * 0.15 * k, top = h * (0.16 + (1 - k) * 0.5), cx = w * x
                 var p = Path()
                 p.move(to: CGPoint(x: cx - aw / 2, y: floor))

@@ -106,7 +106,7 @@ final class SnapshotTests: XCTestCase {
         try await shoot(Pushed { LearnView() }, "l1-learn")
         try await shoot(Pushed { LearnView(showSuras: true).defaultScrollAnchor(.bottom) }, "l2-learn-end")
         let steps = PrayerLesson.of(.maghrib).steps
-        for (name, pose) in [("takbir", Pose.takbir), ("stand", .stand), ("bow", .bow), ("sujud", .sujud), ("sit", .sit), ("salam", .salam)] {
+        for (name, pose) in [("takbir", Pose.takbir), ("stand", .stand), ("upright", .upright), ("bow", .bow), ("sujud", .sujud), ("sit", .sit), ("salam", .salam)] {
             let i = try XCTUnwrap(steps.lastIndex { $0.pose == pose && !$0.say.isEmpty })
             try await shoot(LessonView(target: LessonTarget(salah: .maghrib, step: i)), "l3-lesson-\(name)")
         }

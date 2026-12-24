@@ -139,7 +139,7 @@ struct AdhkarSession: View {
             HStack {
                 FavoriteButton(id: item.id)
                 Spacer()
-                Text(run.isComplete ? "تم" : (item.count == 1 ? "مرة واحدة" : "بقي \(Format.number(run.remaining))"))
+                Text(item.count == 1 ? "مرة واحدة" : "\(Format.number(run.counts[run.index])) من \(Format.number(item.count))")
                     .font(.app(.footnote)).foregroundStyle(Theme.paperMute).monospacedDigit()
                 Spacer()
                 ShareLink(item: item.plain) { Image(systemName: "square.and.arrow.up").font(.system(size: 17)).frame(width: 52, height: 44) }
@@ -163,10 +163,12 @@ struct AdhkarSession: View {
             if run.isComplete {
                 Image(systemName: "checkmark").font(.system(size: 32, weight: .bold)).foregroundStyle(Theme.mint)
             } else {
-                Text(Format.number(item.count == 1 ? 1 : done)).font(.app(size: 36, .bold)).monospacedDigit()
-                    .contentTransition(.numericText(value: Double(done)))
+                Text(Format.number(run.remaining)).font(.app(size: 36, .bold)).monospacedDigit()
+                    .contentTransition(.numericText(countsDown: true))
             }
         }
+        // الدوران ينعكس في الواجهة العربية فتبدأ الحلقة من الأسفل
+        .environment(\.layoutDirection, .leftToRight)
         .frame(width: 104, height: 104)
         .contentShape(Circle())
     }

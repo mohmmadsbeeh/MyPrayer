@@ -47,7 +47,7 @@ struct PrayerLesson: Identifiable, Equatable {
 
         var out: [Step] = [
             Step(title: "قبل أن تبدأ",
-                 detail: "توضّأ، والبس ما يستر عورتك، وقف في مكان طاهر مستقبلاً القبلة. ثم انوِ بقلبك صلاة \(salah.name).", pose: .stand),
+                 detail: "توضّأ، والبس ما يستر عورتك، وقف في مكان طاهر مستقبلاً القبلة. ثم انوِ بقلبك صلاة \(salah.name).", pose: .upright),
             Step(title: "تكبيرة الإحرام", detail: "ارفع يديك إلى كتفيك أو أذنيك، وقل:", pose: .takbir, rakah: 1, say: [takbir]),
             Step(title: "دعاء الاستفتاح", detail: "ضع يدك اليمنى على اليسرى، وانظر إلى موضع سجودك، وقل سرّاً:", pose: .stand, rakah: 1, say: dhikr("h45")),
         ]
@@ -66,7 +66,7 @@ struct PrayerLesson: Identifiable, Equatable {
             }
             out += [
                 Step(title: "الركوع", detail: "قل «الله أكبر» واركع حتى يستوي ظهرك، ويداك على ركبتيك. ثم قل ثلاث مرات:", pose: .bow, rakah: r, say: dhikr("h50")),
-                Step(title: "الرفع من الركوع", detail: "ارفع حتى تعتدل قائماً، وقل وأنت ترفع «سمع الله لمن حمده»، ثم:", pose: .stand, rakah: r,
+                Step(title: "الرفع من الركوع", detail: "ارفع حتى تعتدل قائماً، وقل وأنت ترفع «سمع الله لمن حمده»، ثم:", pose: .upright, rakah: r,
                      say: [.text("رَبَّنَا وَلَكَ الْحَمْدُ")]),
                 Step(title: "السجود الأول", detail: "قل «الله أكبر» واسجد على الجبهة والأنف، والكفّين، والركبتين، وأطراف القدمين. ثم قل ثلاث مرات:", pose: .sujud, rakah: r, say: dhikr("h58")),
                 Step(title: "الجلوس بين السجدتين", detail: "قل «الله أكبر» واجلس حتى تطمئن، وقل:", pose: .sit, rakah: r, say: dhikr("h65")),

@@ -55,11 +55,13 @@ struct Drawing {
 
 /// وضعية في الصلاة
 enum Pose: CaseIterable {
-    case stand, takbir, bow, sit, sujud, salam
+    /// `stand` ويداه على صدره، `upright` ويداه بجانبه
+    case stand, upright, takbir, bow, sit, sujud, salam
 
     var art: Drawing {
         switch self {
         case .stand: return Self.standArt
+        case .upright: return Self.uprightArt
         case .takbir: return Self.takbirArt
         case .bow: return Self.bowArt
         case .sit: return Self.sitArt
@@ -79,6 +81,20 @@ enum Pose: CaseIterable {
         (0xDCEBE6, false, "M82 60 C78 66 77 76 80 84 C82 88 88 90 94 89 L112 86 L111 78 L93 78 C91 72 92 66 92 62 Z"),
         (0xDCEBE6, false, "M120 60 C125 67 126 77 122 85 C119 89 112 90 106 88 L100 79 L110 76 C112 72 111 66 111 62 Z"),
         (0xE9BE97, false, "M92 78 L108 76 C112 76 113 81 109 83 L94 87 C90 87 89 80 92 78 Z"),
+    ])
+
+    private static let uprightArt = Drawing(200, 160, [
+        (0x24705C, false, "M22 140 L178 140 L186 150 L14 150 Z"),
+        (0xD9B26A, false, "M34 143 L166 143 L169 147 L31 147 Z"),
+        (0xDCEBE6, false, "M84 58 C84 48 92 44 101 44 C111 44 118 49 118 59 L122 138 C122 141 120 142 117 142 L85 142 C82 142 80 141 80 138 Z"),
+        (0xB9D3CC, false, "M100 90 C106 90 118 90 120 92 L122 138 C122 141 120 142 117 142 L104 142 C107 125 106 105 100 90 Z"),
+        (0xE9BE97, false, "M94 34 L108 34 L108 46 C104 50 98 50 94 46 Z"),
+        (0xE9BE97, false, "M101 12 C110 12 115 18 115 26 C115 35 109 40 101 40 C93 40 88 34 88 26 C88 18 93 12 101 12 Z"),
+        (0x84D8BE, false, "M88 23 C87 13 94 8 102 8 C110 8 116 13 115 23 C107 19 96 19 88 23 Z"),
+        (0xE9BE97, false, "M75 97 L83 98 C84 104 83 110 80 111 C76 111 74 104 75 97 Z"),
+        (0xE9BE97, false, "M119 98 L127 97 C128 104 126 111 122 111 C119 110 118 104 119 98 Z"),
+        (0xDCEBE6, false, "M88 50 C80 53 77 62 75 78 L73 98 C76 100 82 100 85 99 L90 74 Z"),
+        (0xB9D3CC, false, "M114 50 C122 53 125 62 127 78 L129 98 C126 100 120 100 117 99 L112 74 Z"),
     ])
 
     private static let takbirArt = Drawing(200, 160, [
