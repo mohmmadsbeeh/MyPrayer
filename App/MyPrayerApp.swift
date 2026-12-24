@@ -8,6 +8,7 @@ extension Notification.Name {
     static let prayerLoggedExternally = Notification.Name("prayerLoggedExternally")
     static let checkInRequested = Notification.Name("checkInRequested")
     static let wirdRequested = Notification.Name("wirdRequested")
+    static let adhkarRequested = Notification.Name("adhkarRequested")
 }
 
 /// طلب فتح نافذة التسجيل من إشعار أو أداة (يبقى محفوظاً إن وصل قبل أن تجهز الواجهة)
@@ -15,6 +16,8 @@ enum PendingCheckIn {
     static var value: MarkTarget.Key?
     /// ضُغط تذكير الورد: يُفتح المصحف حين تجهز الواجهة
     static var wird = false
+    /// ضُغط تذكير الأذكار: تُفتح أذكار ذلك الوقت
+    static var adhkar: AdhkarNow.Session?
 
     static func set(_ s: Salah, day: String) {
         value = .init(salah: s, day: day)
@@ -115,6 +118,10 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
             PendingCheckIn.wird = true
             NotificationCenter.default.post(name: .wirdRequested, object: nil)
         }
+        if let raw = info[NotificationScheduler.adhkarKey] as? String, let s = AdhkarNow.Session(rawValue: raw) {
+            PendingCheckIn.adhkar = s
+            NotificationCenter.default.post(name: .adhkarRequested, object: nil)
+        }
         if [NotificationScheduler.actionPrayed, UNNotificationDefaultActionIdentifier].contains(response.actionIdentifier),
            let raw = info["salah"] as? String, let s = Salah(rawValue: raw), let day = info["day"] as? String {
             PendingCheckIn.set(s, day: day)
@@ -148,6 +155,7 @@ struct MyPrayerApp: App {
                             .removeDeliveredNotifications(withIdentifiers: [NotificationScheduler.shieldCheckInID])
                         if let k = PendingCheckIn.take() { model.requestCheckIn(k.salah, day: k.day) }
                         openWird()
+                        openAdhkar()
                         if model.settings.hasLocation, !model.settings.manualLocation { location.request() }
                     } else if phase == .background {
                         AppDelegate.scheduleRefresh()
@@ -157,6 +165,7 @@ struct MyPrayerApp: App {
                     model.reloadFromStore()
                 }
                 .onReceive(NotificationCenter.default.publisher(for: .wirdRequested)) { _ in openWird() }
+                .onReceive(NotificationCenter.default.publisher(for: .adhkarRequested)) { _ in openAdhkar() }
                 .onReceive(NotificationCenter.default.publisher(for: .checkInRequested)) { _ in
                     if let k = PendingCheckIn.take() { model.requestCheckIn(k.salah, day: k.day) }
                 }
@@ -168,6 +177,12 @@ struct MyPrayerApp: App {
         guard PendingCheckIn.wird else { return }
         PendingCheckIn.wird = false
         model.openWird()
+    }
+
+    private func openAdhkar() {
+        guard let s = PendingCheckIn.adhkar else { return }
+        PendingCheckIn.adhkar = nil
+        model.openAdhkar(s)
     }
 }
 
@@ -330,6 +345,7 @@ struct MainTabs: View {
         .safeAreaInset(edge: .bottom, spacing: 0) { TabPill(selection: $tab) }
         .ignoresSafeArea(.keyboard)
         .fullScreenCover(item: $model.reader) { t in QuranReader(target: t).preferredColorScheme(.dark).tint(Theme.brand) }
+        .fullScreenCover(item: $model.adhkarSession) { t in AdhkarSession(target: t).preferredColorScheme(.dark).tint(Theme.brand) }
     }
 }
 

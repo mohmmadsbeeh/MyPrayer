@@ -972,3 +972,190 @@ final class QuranTests: XCTestCase {
         XCTAssertNotNil(UIFont(name: "AmiriQuran-Regular", size: 20))
     }
 }
+
+// MARK: - الأذكار وتعلّم الصلاة
+
+final class AdhkarLibraryTests: XCTestCase {
+    private let library = AdhkarLibrary.shared
+
+    func testEveryCollectionIsComplete() {
+        XCTAssertEqual(library.collections.count, 139)
+        for c in library.collections {
+            XCTAssertFalse(c.items.isEmpty, c.id)
+            XCTAssertEqual(Set(c.items.map(\.id)).count, c.count, "مكرر في \(c.id)")
+        }
+        for id in ["morning", "evening", "sleep", "wake", "after"] { XCTAssertEqual(library[id].kind, .session) }
+        for (id, item) in library.items {
+            XCTAssertFalse(item.parts.isEmpty, id)
+            for p in item.parts {
+                if case .text(let t) = p { XCTAssertFalse(t.contains("\u{FFFD}") || t.isEmpty, id) } else { XCTAssertFalse(p.ayahTexts.isEmpty, id) }
+            }
+        }
+    }
+
+    /// القرآن من نص المصحف نفسه، وجزء الآية يبدأ وينتهي حيث يجب
+    func testQuranPartsComeFromTheMushaf() throws {
+        let rabbana = try XCTUnwrap(library.items["q2-201"]?.parts.first?.ayahTexts.first)
+        XCTAssertNil(rabbana.number)
+        XCTAssertTrue(Quran.normalize(rabbana.text).hasPrefix("ربنا"))
+        XCTAssertTrue(Quran.shared.text[Quran.shared.suras[1].start + 200].hasSuffix(rabbana.text))
+        let ikhlas = DhikrItem.Part.quran(sura: 112, ayahs: 1...4)
+        XCTAssertEqual(ikhlas.ayahTexts.map(\.number), [1, 2, 3, 4])
+        XCTAssertNotNil(ikhlas.basmala)
+        XCTAssertNil(DhikrItem.Part.quran(sura: 2, ayahs: 255...255).basmala)
+        XCTAssertNil(DhikrItem.Part.quran(sura: 1, ayahs: 1...7).basmala)
+    }
+
+    func testSearch() {
+        XCTAssertTrue(library.search("السفر").collections.contains { $0.id == "c96" })
+        XCTAssertTrue(library.search("المطر").collections.contains { $0.id == "c134" })
+        XCTAssertTrue(library.search("الغضب").collections.contains { $0.id == "c82" })
+        XCTAssertTrue(library.search("أستخيرك").items.contains { $0.id == "h324" })
+        // بلا تشكيل ولو كان النص من المصحف
+        XCTAssertTrue(library.search("وقنا عذاب النار").items.contains { $0.id == "q2-201" })
+        XCTAssertTrue(library.search("ا").isEmpty)
+    }
+
+    func testNames() {
+        XCTAssertEqual(DivineName.all.count, 99)
+        XCTAssertEqual(Set(DivineName.all.map(\.name)).count, 99)
+    }
+
+    func testRunCountsAndMoves() {
+        var r = AdhkarRun(targets: [1, 3])
+        XCTAssertFalse(r.isStarted)
+        XCTAssertTrue(r.tap())
+        XCTAssertFalse(r.tap(), "الضغط الزائد لا يُحسب")
+        XCTAssertEqual(r.counts, [1, 0])
+        r.next()
+        XCTAssertFalse(r.tap())
+        XCTAssertEqual(r.remaining, 2)
+        r.next()
+        XCTAssertTrue(r.finished)
+        r.back()
+        XCTAssertEqual(r.index, 1)
+        XCTAssertFalse(r.finished)
+        XCTAssertTrue(AdhkarRun(targets: []).finished)
+    }
+}
+
+final class AdhkarNowTests: XCTestCase {
+    private let settings = PrayerTimesTests.settings()
+    private func date(_ h: Int, _ m: Int = 0) -> Date { PrayerTimesTests.date(2026, 3, 10, h, m) }
+
+    func testSessionFollowsTheDay() {
+        func now(_ h: Int, _ log: PrayerLog = PrayerLog(), _ s: AdhkarState = AdhkarState()) -> AdhkarNow.Session {
+            AdhkarNow.at(date(h), settings: settings, log: log, state: s).session
+        }
+        XCTAssertEqual(now(2), .sleep)
+        XCTAssertEqual(now(8), .morning)
+        XCTAssertEqual(now(12), .after)
+        XCTAssertEqual(now(17), .evening)
+        XCTAssertEqual(now(22), .sleep)
+    }
+
+    /// بعد تسجيل الصلاة: أذكارها أولاً، ثم أذكار الوقت بعد قراءتها
+    func testAfterPrayerComesFirst() throws {
+        let asr = try XCTUnwrap(PrayerTimesService.times(on: date(12), settings: settings)).time(.asr)
+        let soon = asr.addingTimeInterval(20 * 60)
+        var log = PrayerLog(), state = AdhkarState()
+        XCTAssertEqual(AdhkarNow.at(soon, settings: settings, log: log, state: state).session, .evening)
+        log.mark(.asr, day: "2026-03-10", at: .home)
+        let n = AdhkarNow.at(soon, settings: settings, log: log, state: state)
+        XCTAssertEqual(n.key, "after.asr")
+        XCTAssertEqual(AdhkarNow.at(asr.addingTimeInterval(80 * 60), settings: settings, log: log, state: state).session, .evening)
+        state.finish(n.key, day: n.day)
+        XCTAssertEqual(AdhkarNow.at(soon, settings: settings, log: log, state: state).session, .evening)
+    }
+
+    /// أذكار النوم بعد منتصف الليل تُحسب لليلة نفسها
+    func testNightBelongsToTheEveningBefore() {
+        XCTAssertEqual(AdhkarNow.night(date(23)), "2026-03-10")
+        XCTAssertEqual(AdhkarNow.night(date(1)), "2026-03-09")
+    }
+
+    func testRemindersFollowPrayerTimesAndStopWhenDone() throws {
+        let now = date(0)
+        var a = AdhkarState()
+        func plan() -> [NotificationScheduler.Planned] {
+            NotificationScheduler.plan(now: now, settings: settings, mosque: nil, log: PrayerLog(), adhkar: a).filter { $0.opensAdhkar != nil }
+        }
+        XCTAssertTrue(plan().isEmpty)
+        a.morning = 30
+        a.sleep = 22 * 60
+        let fajr = try XCTUnwrap(PrayerTimesService.times(on: now, settings: settings)).time(.fajr)
+        XCTAssertEqual(plan().map(\.opensAdhkar), [.morning, .sleep, .morning, .sleep])
+        XCTAssertEqual(plan().first?.date, fajr.addingTimeInterval(30 * 60))
+        a.finish("morning", day: "2026-03-10")
+        XCTAssertEqual(plan().map(\.opensAdhkar), [.sleep, .morning, .sleep])
+    }
+
+    func testStateSurvivesBackupAndOldData() throws {
+        let store = SharedStore.shared
+        defer { store.eraseAll() }
+        var a = AdhkarState()
+        a.toggleFavorite("h97")
+        a.custom = [.init(text: "دعاء", count: 3)]
+        a.lessons = ["prayer.asr": 4]
+        store.adhkar = a
+        let data = try JSONEncoder().encode(store.makeBackup())
+        store.adhkar = AdhkarState()
+        store.restore(try JSONDecoder().decode(SharedStore.Backup.self, from: data))
+        XCTAssertEqual(store.adhkar, a)
+        XCTAssertEqual(try JSONDecoder().decode(AdhkarState.self, from: Data("{\"favorites\":[\"h1\"]}".utf8)).favorites, ["h1"])
+        // لا يكبر بلا حد
+        for i in 1...40 { a.finish("morning", day: String(format: "2026-05-%02d", i)) }
+        XCTAssertEqual(a.done.count, 31)
+        XCTAssertNil(a.done["2026-05-01"])
+    }
+}
+
+final class LearnTests: XCTestCase {
+    func testLessonsHaveTheRightRakahs() {
+        for s in Salah.allCases {
+            let steps = PrayerLesson.of(s).steps
+            let n = PrayerLesson.rakahs(s)
+            XCTAssertEqual(steps.filter { $0.title == "الركوع" }.count, n)
+            XCTAssertEqual(steps.filter { $0.pose == .sujud }.count, n * 2)
+            XCTAssertEqual(steps.filter { $0.title == "سورة بعد الفاتحة" }.count, 2)
+            XCTAssertEqual(steps.filter { $0.title == "التشهّد الأول" }.count, n > 2 ? 1 : 0)
+            XCTAssertEqual(steps.last?.pose, .salam)
+            XCTAssertEqual(steps.map(\.rakah).max(), n)
+            // كل خطوة فيها قول وصل نصها من المكتبة
+            for st in steps where st.detail.hasSuffix(":") { XCTAssertFalse(st.say.isEmpty, "\(s) \(st.title)") }
+        }
+        let loud = { (s: Salah) in PrayerLesson.of(s).steps.filter { $0.title == "الفاتحة" }.map { $0.detail.contains("الفاتحة جهراً") } }
+        XCTAssertEqual(loud(.isha), [true, true, false, false])
+        XCTAssertEqual(loud(.fajr), [true, true])
+        XCTAssertEqual(loud(.asr), [false, false, false, false])
+    }
+
+    func testGuidesPointToRealDuas() {
+        XCTAssertEqual(Set(Guide.everything.map(\.id)).count, 13)
+        for g in Guide.everything {
+            XCTAssertFalse(g.subtitle.isEmpty, g.id)
+            for id in g.steps.flatMap(\.dhikr) { XCTAssertNotNil(AdhkarLibrary.shared.items[id], id) }
+        }
+    }
+
+    /// أسطر التدريب هي نص المكتبة نفسه
+    func testTashahhudLinesMatchTheLibrary() {
+        for (id, lines) in zip(["h69", "h70"], TrainingView.tashahhud) {
+            XCTAssertEqual(AdhkarLibrary.shared.items[id]?.parts, [.text(lines.joined(separator: " "))])
+        }
+    }
+
+    func testSearchFindsLessonsAndSteps() {
+        XCTAssertEqual(LearnIndex.search(Salah.fajr.name).first?.target, .prayer(.fajr, step: nil))
+        XCTAssertEqual(LearnIndex.search("غسل").first?.target, .guide("ghusl"))
+        guard case .prayer(.isha, let step?)? = LearnIndex.search("الركوع").first?.target else { return XCTFail() }
+        XCTAssertEqual(PrayerLesson.of(.isha).steps[step].title, "الركوع")
+        XCTAssertTrue(LearnIndex.search("zz").isEmpty)
+    }
+
+    func testDrawingPath() {
+        let box = Drawing.path("M10 20 L30 20 C30 30 20 40 10 40 Z").boundingRect
+        XCTAssertEqual(box.minX, 10, accuracy: 0.01)
+        XCTAssertEqual(box.maxY, 40, accuracy: 0.01)
+    }
+}

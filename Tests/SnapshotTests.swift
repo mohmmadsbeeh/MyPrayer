@@ -84,8 +84,7 @@ final class SnapshotTests: XCTestCase {
         try await shoot(TravelSheet().background(Theme.background), "4f-travel")
         try await shoot(MainTabs(), "4g-today-travel")
         store.settings.travel = Travel()
-        try await shoot(Pushed { LearnView() }, "4b-learn")
-        try await shoot(Pushed { GuideDetail(guide: Guide.all[1]) }, "4c-guide")
+        try await shootLearn()
         try await shoot(PrayerTimeScreen(lock: ActiveLock(salah: .asr, day: DayKey.of(Date()), since: Date(), isTest: false)) {},
                         "5-prayer")
         try await shoot(AlertSheet(salah: .fajr).background(Theme.card), "6-alert")
@@ -94,9 +93,57 @@ final class SnapshotTests: XCTestCase {
         try await shoot(Pushed { SettingsView() }, "8-pushed-settings")
         try await shoot(Pushed { QiblaView() }, "9-pushed-qibla")
         try await shootAdhkar()
+        try await shootAdhkarHome()
         try await shootQuran()
         // الأخيرة: سؤال إذن الكاميرا يغطي ما بعدها
         try await shoot(RugScanView(mode: .wake) { _ in }, "z-wake")
+    }
+
+    /// «تعلّم الصلاة»: الصفحة (وآخرها)، درس، تدريب، ودليل
+    private func shootLearn() async throws {
+        let store = SharedStore.shared
+        store.adhkar.lessons = [PrayerLesson.key(.asr): 20, PrayerLesson.key(.fajr): 99, Training.sura(108).key: 1]
+        try await shoot(Pushed { LearnView() }, "l1-learn")
+        try await shoot(Pushed { LearnView(showSuras: true).defaultScrollAnchor(.bottom) }, "l2-learn-end")
+        let steps = PrayerLesson.of(.maghrib).steps
+        for (name, pose) in [("takbir", Pose.takbir), ("stand", .stand), ("upright", .upright), ("bow", .bow), ("sujud", .sujud), ("sit", .sit), ("salam", .salam)] {
+            let i = try XCTUnwrap(steps.lastIndex { $0.pose == pose && !$0.say.isEmpty })
+            try await shoot(LessonView(target: LessonTarget(salah: .maghrib, step: i)), "l3-lesson-\(name)")
+        }
+        try await shoot(Pushed { TrainingView(training: .sura(1)) }, "l4-fatiha")
+        try await shoot(Pushed { TrainingView(training: .tashahhud, testing: true) }, "l5-tashahhud-test")
+        try await shoot(Pushed { GuideDetail(guide: .ghusl) }, "l6-ghusl")
+        try await shoot(Pushed { GuideDetail(guide: .istikhara) }, "l7-istikhara")
+    }
+
+    /// صفحة «الأذكار» الجديدة ليلاً ونهاراً، الجلسة، والقوائم
+    private func shootAdhkarHome() async throws {
+        let store = SharedStore.shared
+        let today = DayKey.of(Date())
+        let night = try XCTUnwrap(DayKey.date(Date(), minute: 23 * 60))
+        store.adhkar.done = [today: ["morning"]]
+        try await shoot(Pushed { AdhkarHome(now: night) }, "d1-adhkar")
+        try await shoot(Pushed { AdhkarHome(now: night).defaultScrollAnchor(.bottom) }, "d2-adhkar-end")
+        func session(_ id: AdhkarNow.Session, steps: Int, taps: Int = 0) -> AdhkarSession {
+            var run = AdhkarRun(targets: AdhkarLibrary.shared[id.rawValue].items.map(\.count))
+            for _ in 0..<steps { run.next() }
+            for _ in 0..<taps { _ = run.tap() }
+            return AdhkarSession(target: AdhkarTarget(id: id.rawValue, now: AdhkarNow(id, day: today)), run: run)
+        }
+        try await shoot(session(.morning, steps: 1, taps: 1), "d3-session-suras")
+        try await shoot(session(.morning, steps: 4), "d4-session")
+        try await shoot(session(.wake, steps: 4), "d5-session-done")
+        try await shoot(Pushed { DhikrListView(collection: AdhkarLibrary.shared["tasbih"]) }, "d6-list")
+        try await shoot(Pushed { DhikrListView(collection: AdhkarLibrary.shared["ruqyah-quran"]) }, "d7-ruqyah")
+        try await shoot(Pushed { MoreAdhkarView() }, "d8-more")
+        try await shoot(Pushed { NamesView() }, "d9-names")
+        try await shoot(Pushed { DhikrListView(collection: AdhkarLibrary.shared["c96"]) }, "d10-travel")
+        store.adhkar.morning = 30
+        store.adhkar.sleep = 22 * 60 + 30
+        try await shoot(AdhkarReminders().background(Theme.background), "d11-reminders")
+        store.adhkar.custom = [.init(text: "اللهم بارك لنا في أوقاتنا", note: "بعد الفجر", count: 3)]
+        store.adhkar.favorites = ["h97"]
+        try await shoot(Pushed { MyAdhkarView() }, "d12-mine")
     }
 
     /// صفحة الأذكار: وسط العدّ، البداية (3 حبّات)، الذكر الطويل، والنهاية

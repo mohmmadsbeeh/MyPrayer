@@ -20,6 +20,8 @@ final class QuranPlayer {
 
     @ObservationIgnored private let player = AVPlayer()
     @ObservationIgnored private var sura: Surah?
+    /// تلاوة سورة واحدة للحفظ: تقف عند آخرها
+    @ObservationIgnored private var single = false
     @ObservationIgnored private var seeking = false
     @ObservationIgnored private var observers: [NSKeyValueObservation] = []
     @ObservationIgnored private var statusObserver: NSKeyValueObservation?
@@ -56,7 +58,7 @@ final class QuranPlayer {
 
     // MARK: Controls
 
-    func play(from index: Int, reciter r: Reciter) {
+    func play(from index: Int, reciter r: Reciter, single: Bool = false) {
         let quran = Quran.shared
         guard quran.text.indices.contains(index) else { return }
         let s = quran.sura(of: index)
@@ -64,6 +66,7 @@ final class QuranPlayer {
             missing = index
             return
         }
+        self.single = single
         error = nil
         AdhanPlayer.shared.stop()
         setUpRemote()
@@ -132,7 +135,7 @@ final class QuranPlayer {
     func skip(_ by: Int) {
         guard let ayah else { return }
         let next = ayah + by
-        if Quran.shared.text.indices.contains(next) { play(from: next, reciter: reciter) }
+        if Quran.shared.text.indices.contains(next) { play(from: next, reciter: reciter, single: single) }
     }
 
     func stop() {
@@ -155,7 +158,7 @@ final class QuranPlayer {
         guard r != reciter, let ayah else { return }
         guard r.has(Quran.shared.sura(of: ayah).id) else { return stop() }
         let was = isPlaying
-        play(from: ayah, reciter: r)
+        play(from: ayah, reciter: r, single: single)
         if !was { pause() }
     }
 
@@ -178,8 +181,8 @@ final class QuranPlayer {
 
     private func suraEnded() {
         guard let s = sura, let now = ayah else { return }
-        if repeats { return play(from: now, reciter: reciter) }
-        guard s.id < 114, reciter.has(s.id + 1) else { return stop() }
+        if repeats { return play(from: now, reciter: reciter, single: single) }
+        guard !single, s.id < 114, reciter.has(s.id + 1) else { return stop() }
         play(from: s.range.upperBound, reciter: reciter)
     }
 

@@ -14,6 +14,8 @@ enum NotificationScheduler {
     static let adhanVoiceKey = "adhanVoice"
     /// في userInfo لتذكير الورد: الضغط يفتح المصحف
     static let wirdKey = "wird"
+    /// في userInfo لتذكير الأذكار: أي أذكار تُفتح
+    static let adhkarKey = "adhkar"
 
     static func requestPermission() async -> Bool {
         (try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge])) ?? false
@@ -105,6 +107,8 @@ enum NotificationScheduler {
         var adhanVoice: String? = nil
         /// يفتح ورد القرآن عند الضغط
         var opensWird = false
+        /// يفتح أذكار الصباح أو المساء أو النوم
+        var opensAdhkar: AdhkarNow.Session? = nil
     }
 
     /// صوت إشعار الأذان حسب تنبيه الصلاة؛ صوت خاص محذوف يرجع للصوت الافتراضي
@@ -120,7 +124,7 @@ enum NotificationScheduler {
     }
 
     /// يبني قائمة الإشعارات (دالة نقية قابلة للاختبار). الحد الأقصى في iOS هو 64 إشعاراً معلّقاً.
-    static func plan(now: Date, settings: AppSettings, mosque: Mosque?, log: PrayerLog, sunnah: [String: Set<String>] = [:], quran: QuranState = QuranState(), days: Int = 6, limit: Int = 60,
+    static func plan(now: Date, settings: AppSettings, mosque: Mosque?, log: PrayerLog, sunnah: [String: Set<String>] = [:], quran: QuranState = QuranState(), adhkar: AdhkarState = AdhkarState(), days: Int = 6, limit: Int = 60,
                      clipExists: (String) -> Bool = AdhanLibrary.clipExists) -> [Planned] {
         guard settings.notificationsEnabled, settings.hasLocation else { return [] }
         let cal = DayKey.calendar
@@ -140,6 +144,10 @@ enum NotificationScheduler {
                     out.append(Planned(id: "\(prefix)wird.\(dayKey)", title: String(localized: "وردك من القرآن"),
                                        body: String(localized: "بقي لك \(quran.goal - quran.readCount(dayKey)) من صفحات اليوم."),
                                        date: at, sound: .tone, salah: nil, day: nil, actionable: false, opensWird: true))
+                }
+                for r in adhkarReminders(adhkar, day: day) where r.at > now {
+                    out.append(Planned(id: "\(prefix)adhkar.\(r.session.rawValue).\(dayKey)", title: r.title, body: r.body,
+                                       date: r.at, sound: .tone, salah: nil, day: nil, actionable: false, opensAdhkar: r.session))
                 }
             }
             for s in Salah.allCases {
@@ -201,10 +209,27 @@ enum NotificationScheduler {
         return Array(out.sorted { $0.date < $1.date }.prefix(limit))
     }
 
+    private static func adhkarReminders(_ a: AdhkarState, day: DayTimes) -> [(session: AdhkarNow.Session, at: Date, title: String, body: String)] {
+        let key = DayKey.of(day.date)
+        var out: [(session: AdhkarNow.Session, at: Date, title: String, body: String)] = []
+        if let m = a.morning, !a.isDone("morning", day: key) {
+            out.append((.morning, day.time(.fajr).addingTimeInterval(TimeInterval(m * 60)),
+                        String(localized: "أذكار الصباح"), String(localized: "ابدأ يومك بذكر الله.")))
+        }
+        if let m = a.evening, !a.isDone("evening", day: key) {
+            out.append((.evening, day.time(.asr).addingTimeInterval(TimeInterval(m * 60)),
+                        String(localized: "أذكار المساء"), String(localized: "دقائق قليلة قبل أن يمضي المساء.")))
+        }
+        if let m = a.sleep, let at = DayKey.date(day.date, minute: m), !a.isDone("sleep", day: AdhkarNow.night(at)) {
+            out.append((.sleep, at, String(localized: "أذكار النوم"), String(localized: "اقرأها قبل أن تنام.")))
+        }
+        return out
+    }
+
     static func reschedule(now: Date = Date(), completion: (() -> Void)? = nil) {
         let center = UNUserNotificationCenter.current()
         let st = SharedStore.shared
-        let planned = plan(now: now, settings: st.settings, mosque: st.mosque, log: st.log, sunnah: st.sunnah, quran: st.quran)
+        let planned = plan(now: now, settings: st.settings, mosque: st.mosque, log: st.log, sunnah: st.sunnah, quran: st.quran, adhkar: st.adhkar)
         center.getPendingNotificationRequests { pending in
             let ours = pending.map(\.identifier).filter { $0.hasPrefix(prefix) }
             center.removePendingNotificationRequests(withIdentifiers: ours)
@@ -220,6 +245,7 @@ enum NotificationScheduler {
                 }
                 c.interruptionLevel = .timeSensitive
                 if p.opensWird { c.userInfo = [wirdKey: true] }
+                if let s = p.opensAdhkar { c.userInfo = [adhkarKey: s.rawValue] }
                 if p.actionable, let s = p.salah, let day = p.day {
                     c.categoryIdentifier = prayedCategory
                     var info: [String: Any] = ["salah": s.rawValue, "day": day]
