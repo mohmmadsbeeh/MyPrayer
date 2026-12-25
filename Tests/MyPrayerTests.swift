@@ -210,6 +210,8 @@ final class LockSchedulerTests: XCTestCase {
         let w = threeDays(from: Date().addingTimeInterval(60))
         XCTAssertGreaterThan(w.count, 12)
         XCTAssertLessThanOrEqual(w.count, 16)
+        // العشاء تعبر منتصف الليل: مع السنة كان iOS يحسب بدايتها في 1 يناير
+        XCTAssertGreaterThanOrEqual(w.filter { $0.salah == .isha }.count, 2)
         for x in w {
             let sch = LockScheduler.schedule(from: x.start, to: x.end)
             XCTAssertTrue(LockScheduler.matches(sch, x))

@@ -132,8 +132,10 @@ enum LockScheduler {
 
     // MARK: Scheduling
 
+    /// بلا سنة عن قصد: مع السنة يحسب iOS بداية نافذة تعبر منتصف الليل (العشاء) في 1 يناير
+    /// إن سُجّلت قبل يومها، فلا تبدأ في وقتها. (مجرَّب بـ `nextInterval`)
     static func components(_ d: Date) -> DateComponents {
-        DayKey.calendar.dateComponents([.calendar, .timeZone, .year, .month, .day, .hour, .minute, .second], from: d)
+        DayKey.calendar.dateComponents([.calendar, .timeZone, .month, .day, .hour, .minute, .second], from: d)
     }
 
     static func schedule(from start: Date, to end: Date) -> DeviceActivitySchedule {
