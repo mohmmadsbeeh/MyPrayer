@@ -1,3 +1,4 @@
+import Combine
 import Foundation
 import SwiftUI
 import FamilyControls
@@ -29,6 +30,8 @@ final class AppModel {
     /// كان القفل مفعّلاً ثم سُحب إذن مدة استخدام الجهاز من الإعدادات
     private(set) var screenTimeRevoked = false
 
+    @ObservationIgnored private var statusWatch: AnyCancellable?
+
     init() {
         store.prepareSharing()
         settings = store.settings
@@ -41,6 +44,12 @@ final class AppModel {
         selection = store.selection
         activeLock = store.activeLock
         screenTimeStatus = AuthorizationCenter.shared.authorizationStatus
+        // iOS قد يعطي الإذن «غير محدد» لحظة الفتح ثم يصحّحه
+        statusWatch = AuthorizationCenter.shared.$authorizationStatus
+            .removeDuplicates()
+            .dropFirst()
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in MainActor.assumeIsolated { self?.refresh() } }
     }
 
     // MARK: Lifecycle
@@ -388,6 +397,9 @@ final class AppModel {
         let keys = Set(lastDays(n).map(DayKey.of))
         return store.emergencyUnlocks.filter { keys.contains(String($0.prefix(10))) }.count
     }
+
+    /// ما حدث عند أوقات الصلاة السابقة
+    var lockTrace: [SharedStore.LockTrace] { store.lockTrace }
 
     var upcomingLocks: [LockWindow] {
         guard settings.lockEnabled else { return [] }

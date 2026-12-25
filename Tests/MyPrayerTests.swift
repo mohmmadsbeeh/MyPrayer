@@ -153,6 +153,72 @@ final class LockSchedulerTests: XCTestCase {
         XCTAssertNil(LockScheduler.currentWindow(now: outside, settings: s, mosque: nil))
     }
 
+    private func threeDays(from now: Date) -> [LockWindow] {
+        LockScheduler.upcomingWindows(now: now, settings: PrayerTimesTests.settings(), mosque: .some(nil), hours: LockScheduler.scheduledHours)
+    }
+
+    private func name(_ w: LockWindow) -> String { LockScheduler.activityName(w.salah, day: w.day).rawValue }
+
+    /// العصر ينتهي لحظة بداية المغرب: إن وصلت النهاية أولاً يجب ألا تُلغى نافذة المغرب
+    func testWindowStartingNowIsNeverStopped() throws {
+        let s = PrayerTimesTests.settings()
+        let day = try XCTUnwrap(PrayerTimesService.times(on: PrayerTimesTests.date(2026, 4, 2), settings: s))
+        let now = day.time(.maghrib)
+        let asr = LockScheduler.activityName(.asr, day: "2026-04-02").rawValue
+        let maghrib = LockScheduler.activityName(.maghrib, day: "2026-04-02").rawValue
+        let current = try XCTUnwrap(LockScheduler.currentWindow(now: now, settings: s, mosque: nil))
+        XCTAssertEqual(current.salah, .maghrib)
+        for fromApp in [true, false] {
+            let c = LockScheduler.changes(registered: [asr: true, maghrib: true], wanted: [current] + threeDays(from: now),
+                                          keep: [], fromApp: fromApp, caller: asr)
+            XCTAssertFalse(c.stop.contains(maghrib))
+            XCTAssertFalse(c.start.contains { name($0) == maghrib })
+        }
+    }
+
+    func testExtensionOnlyAddsMissingWindows() {
+        let w = threeDays(from: PrayerTimesTests.date(2026, 4, 2, 9, 0))
+        // تغيّر وقت الأولى، والأخيرة غير مسجّلة
+        var registered = Dictionary(uniqueKeysWithValues: w.dropLast().map { (name($0), true) })
+        registered[name(w[0])] = false
+        registered["salah|fajr|2026-04-01"] = true
+        let ext = LockScheduler.changes(registered: registered, wanted: w, keep: [], fromApp: false)
+        XCTAssertEqual(ext.stop, ["salah|fajr|2026-04-01"])
+        XCTAssertEqual(ext.start, [w.last!])
+        // التطبيق يحدّث التي تغيّر وقتها أيضاً
+        let app = LockScheduler.changes(registered: registered, wanted: w, keep: [], fromApp: true)
+        XCTAssertEqual(Set(app.stop), ["salah|fajr|2026-04-01", name(w[0])])
+        XCTAssertEqual(app.start, [w[0], w.last!])
+    }
+
+    func testTurningLockOffStopsEverythingButHeartbeat() {
+        let c = LockScheduler.changes(registered: ["heartbeat": true, "salah|asr|2026-04-02": true], wanted: [],
+                                      keep: ["heartbeat"], fromApp: true)
+        XCTAssertEqual(c.stop, ["salah|asr|2026-04-02"])
+    }
+
+    /// stopMonitoring يستدعي intervalDidEnd في منتصف الوقت: لا يُحسب خروجاً للوقت
+    func testEarlyEndIsIgnored() {
+        let end = PrayerTimesTests.date(2026, 4, 2, 18, 0)
+        XCTAssertFalse(LockScheduler.hasEnded(end, now: end.addingTimeInterval(-3600)))
+        XCTAssertTrue(LockScheduler.hasEnded(end, now: end.addingTimeInterval(-1)))
+        XCTAssertTrue(LockScheduler.hasEnded(end, now: end.addingTimeInterval(30)))
+    }
+
+    /// iOS يحسب موعد كل نافذة في يومها الصحيح حتى بعد ثلاثة أيام
+    func testScheduledIntervalsFallOnTheirOwnDay() throws {
+        let w = threeDays(from: Date().addingTimeInterval(60))
+        XCTAssertGreaterThan(w.count, 12)
+        XCTAssertLessThanOrEqual(w.count, 16)
+        for x in w {
+            let sch = LockScheduler.schedule(from: x.start, to: x.end)
+            XCTAssertTrue(LockScheduler.matches(sch, x))
+            let next = try XCTUnwrap(sch.nextInterval)
+            XCTAssertEqual(next.start.timeIntervalSince(x.start), 0, accuracy: 1)
+            XCTAssertEqual(next.end.timeIntervalSince(x.end), 0, accuracy: 1)
+        }
+    }
+
     func testOldActiveLockDecodes() throws {
         let json = #"{"salah":"asr","day":"2026-04-02","since":0}"#
         let lock = try JSONDecoder().decode(ActiveLock.self, from: Data(json.utf8))

@@ -70,6 +70,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
 
     private static func handleRefresh(_ task: BGAppRefreshTask) {
         scheduleRefresh()
+        LockScheduler.syncNow()
         LockScheduler.reschedule()
         NotificationScheduler.reschedule {
             WidgetCenter.shared.reloadAllTimelines()

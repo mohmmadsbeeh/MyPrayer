@@ -113,6 +113,8 @@ struct LockView: View {
                     } footer: {
                         Text("يقفل التطبيقات الآن للتجربة؛ اضغط «صلّيت» داخل صلاتي لإنهائه. لا يُحسب من الفك الطارئ.")
                     }
+
+                    LockCheckSection()
                 }
             }
             .themedRows()
@@ -123,4 +125,36 @@ struct LockView: View {
             .onChange(of: pickerSelection) { _, new in model.setSelection(new) }
         }
     }
+}
+
+/// يبيّن إن كان iOS يوقظ القفل في وقته، وما حدث عند كل صلاة
+struct LockCheckSection: View {
+    @Environment(AppModel.self) private var model
+    @State var expanded = false
+
+    var body: some View {
+        let trace = model.lockTrace
+        Section {
+            LabeledContent("أقفال مجدولة عند iOS", value: Format.number(LockScheduler.registeredCount))
+            LabeledContent("آخر مرة شغّل iOS القفل",
+                           value: trace.first(where: \.fromExtension).map { stamp($0.date) } ?? String(localized: "لم يحدث بعد"))
+            if !trace.isEmpty {
+                DisclosureGroup("ما حدث عند أوقات الصلاة", isExpanded: $expanded) {
+                    ForEach(Array(trace.prefix(15).enumerated()), id: \.offset) { _, t in
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(t.text)
+                            Text(stamp(t.date)).foregroundStyle(.secondary)
+                        }
+                        .font(.app(.footnote))
+                    }
+                }
+            }
+        } header: {
+            Text("فحص القفل")
+        } footer: {
+            Text("إن لم تُقفل التطبيقات عند صلاة، فهنا يظهر السبب.")
+        }
+    }
+
+    private func stamp(_ d: Date) -> String { "\(DayKey.of(d).suffix(5)) \(Format.time(d))" }
 }
