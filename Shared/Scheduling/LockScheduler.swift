@@ -19,12 +19,13 @@ struct LockWindow: Identifiable, Equatable {
 
 /// يقفل التطبيقات المختارة عند وقت كل صلاة حتى تسجّل أنك صلّيت أو يخرج وقتها.
 ///
-/// الفكرة: نسجّل عند Screen Time نافذة (DeviceActivitySchedule) لكل صلاة خلال الأيام القادمة.
-/// عند بدء النافذة تقوم إضافة ActivityMonitor بتفعيل الدرع، ثم تضيف النوافذ الناقصة،
-/// فتستمر السلسلة حتى لو لم تفتح التطبيق لأيام. النافذة تنتهي بخروج وقت الصلاة.
+/// الفكرة: نسجّل عند Screen Time نافذة يومية متكررة (DeviceActivitySchedule) لكل صلاة، بالساعة
+/// والدقيقة فقط: النوافذ المربوطة بتاريخ لم توقظ الإضافة على الجهاز.
+/// عند كل نافذة تفعّل إضافة ActivityMonitor الدرع ثم تعدّل أوقات بقية الصلوات (تتغيّر دقيقة أو دقيقتين
+/// كل يوم). وإن فات التعديل يبقى القفل يعمل بوقت الأمس.
 ///
 /// نهاية نافذة هي بداية التي بعدها (العصر ينتهي عند المغرب)، وiOS قد يبلّغ بالنهاية أولاً،
-/// و`stopMonitoring` يستدعي `intervalDidEnd`. لذلك لا نوقف نافذة ما زالت مطلوبة أبداً.
+/// و`stopMonitoring` يستدعي `intervalDidEnd`. لذلك لا توقف الإضافة نافذة جارية أبداً.
 enum LockScheduler {
     static let store = ManagedSettingsStore(named: .salah)
     private static let prefix = "salah"
@@ -33,30 +34,31 @@ enum LockScheduler {
     static let heartbeat = DeviceActivityName("heartbeat")
     /// Screen Time يشترط ألا تقل النافذة عن 15 دقيقة
     static let minimumWindow: TimeInterval = 15 * 60
-    /// كم نسجّل مسبقاً. iOS يسمح بعشرين نافذة، منها الجارية والنبضة والمهلة
-    static let scheduledHours: Double = 72
-    static let maxScheduled = 15
-    /// فرق مقبول بين وقت النافذة ولحظة تبليغ iOS عنها
-    static let tolerance: TimeInterval = 120
+    /// فرق مقبول بين وقت النافذة ولحظة تبليغ iOS عنها (قد تكون مسجّلة بوقت يوم سابق)
+    static let tolerance: TimeInterval = 10 * 60
 
     // MARK: Names
 
-    static func activityName(_ s: Salah, day: String) -> DeviceActivityName {
-        DeviceActivityName("\(prefix)|\(s.rawValue)|\(day)")
+    static func activityName(_ s: Salah) -> DeviceActivityName {
+        DeviceActivityName("\(prefix)|\(s.rawValue)")
     }
 
     static func snoozeName(_ s: Salah, day: String) -> DeviceActivityName {
         DeviceActivityName("\(snoozePrefix)|\(s.rawValue)|\(day)")
     }
 
-    private static func parse(_ name: DeviceActivityName, prefix: String) -> (salah: Salah, day: String)? {
+    /// يقبل أيضاً أسماء النسخ السابقة التي فيها تاريخ
+    static func parse(_ name: DeviceActivityName) -> Salah? {
         let parts = name.rawValue.split(separator: "|").map(String.init)
-        guard parts.count == 3, parts[0] == prefix, let s = Salah(rawValue: parts[1]) else { return nil }
-        return (s, parts[2])
+        guard parts.count >= 2, parts[0] == prefix else { return nil }
+        return Salah(rawValue: parts[1])
     }
 
-    static func parse(_ name: DeviceActivityName) -> (salah: Salah, day: String)? { parse(name, prefix: prefix) }
-    static func parseSnooze(_ name: DeviceActivityName) -> (salah: Salah, day: String)? { parse(name, prefix: snoozePrefix) }
+    static func parseSnooze(_ name: DeviceActivityName) -> (salah: Salah, day: String)? {
+        let parts = name.rawValue.split(separator: "|").map(String.init)
+        guard parts.count == 3, parts[0] == snoozePrefix, let s = Salah(rawValue: parts[1]) else { return nil }
+        return (s, parts[2])
+    }
 
     static func emergencyKey(_ s: Salah, day: String) -> String { "\(day)|\(s.rawValue)" }
 
@@ -132,21 +134,29 @@ enum LockScheduler {
 
     // MARK: Scheduling
 
-    /// بلا سنة عن قصد: مع السنة يحسب iOS بداية نافذة تعبر منتصف الليل (العشاء) في 1 يناير
-    /// إن سُجّلت قبل يومها، فلا تبدأ في وقتها. (مجرَّب بـ `nextInterval`)
+    /// الساعة والدقيقة فقط عن قصد: لا يوم ولا شهر ولا سنة
     static func components(_ d: Date) -> DateComponents {
-        DayKey.calendar.dateComponents([.calendar, .timeZone, .month, .day, .hour, .minute, .second], from: d)
+        DayKey.calendar.dateComponents([.hour, .minute, .second], from: d)
     }
 
-    static func schedule(from start: Date, to end: Date) -> DeviceActivitySchedule {
-        DeviceActivitySchedule(intervalStart: components(start), intervalEnd: components(end), repeats: false)
+    static func schedule(from start: Date, to end: Date, repeats: Bool = true) -> DeviceActivitySchedule {
+        DeviceActivitySchedule(intervalStart: components(start), intervalEnd: components(end), repeats: repeats)
     }
 
     /// هل المسجَّل عند iOS هو نفس النافذة؟
     static func matches(_ sch: DeviceActivitySchedule?, _ w: LockWindow) -> Bool {
         func key(_ c: DateComponents) -> [Int?] { [c.year, c.month, c.day, c.hour, c.minute, c.second ?? 0] }
         guard let sch else { return false }
-        return key(sch.intervalStart) == key(components(w.start)) && key(sch.intervalEnd) == key(components(w.end))
+        return sch.repeats && key(sch.intervalStart) == key(components(w.start)) && key(sch.intervalEnd) == key(components(w.end))
+    }
+
+    /// نافذة واحدة لكل صلاة: الجارية الآن إن وُجدت، وإلا القادمة
+    static func wantedWindows(now: Date, settings: AppSettings, mosque: Mosque?) -> [LockWindow] {
+        let current = currentWindow(now: now, settings: settings, mosque: mosque)
+        var seen: Set<Salah> = []
+        // 48 ساعة: الصلاة قد تتقدّم دقيقة كل يوم فتقع خارج 24
+        return ([current].compactMap { $0 } + upcomingWindows(now: now, settings: settings, mosque: .some(mosque), hours: 48))
+            .filter { seen.insert($0.salah).inserted }
     }
 
     struct Changes: Equatable {
@@ -155,20 +165,20 @@ enum LockScheduler {
     }
 
     /// ما يلزم تغييره عند iOS (دالة نقية قابلة للاختبار).
-    /// - wanted: النافذة الجارية والقادمة.
-    /// - fromApp: التطبيق يحدّث نافذة تغيّر وقتها. الإضافة تضيف الناقص فقط، لأن الإيقاف يوقظها من جديد.
+    /// - registered: الاسم، وهل وقته هو المطلوب.
+    /// - running: الصلاة الجارية. التطبيق يحدّثها، والإضافة لا تمسّها لأن الإيقاف يوقظها من جديد.
     /// - caller: النافذة التي أيقظت الإضافة، لا تُمَس.
     static func changes(registered: [String: Bool], wanted: [LockWindow], keep: Set<String>,
-                        fromApp: Bool, caller: String? = nil) -> Changes {
+                        fromApp: Bool, running: Salah? = nil, caller: String? = nil) -> Changes {
         var out = Changes()
-        let names = Set(wanted.map { activityName($0.salah, day: $0.day).rawValue })
+        let names = Set(wanted.map { activityName($0.salah).rawValue })
         out.stop = registered.keys.filter { !names.contains($0) && !keep.contains($0) && $0 != caller }
         for w in wanted {
-            let name = activityName(w.salah, day: w.day).rawValue
+            let name = activityName(w.salah).rawValue
             if name == caller { continue }
             switch registered[name] {
             case nil: out.start.append(w)
-            case false? where fromApp:
+            case false? where fromApp || w.salah != running:
                 out.stop.append(name)
                 out.start.append(w)
             default: break
@@ -195,35 +205,35 @@ enum LockScheduler {
         }
 
         let current = currentWindow(now: now, settings: settings, mosque: st.mosque)
-        let upcoming = upcomingWindows(now: now, settings: settings, mosque: st.mosque, hours: scheduledHours)
-        var wanted = ([current].compactMap { $0 } + upcoming).prefix(maxScheduled).map { $0 }
+        var wanted = wantedWindows(now: now, settings: settings, mosque: st.mosque)
         if !settings.lockEnabled || !st.hasSelection { wanted = [] }
         // الإضافة لا تلغي شيئاً إن لم تستطع قراءة الإعدادات
         if wanted.isEmpty, !fromApp { return }
 
         var keep: Set<String> = [heartbeat.rawValue]
         if let lock = st.activeLock {
-            keep.insert(activityName(lock.salah, day: lock.day).rawValue)
+            keep.insert(activityName(lock.salah).rawValue)
             if lock.isSnoozed { keep.insert(snoozeName(lock.salah, day: lock.day).rawValue) }
         }
-        let byName = Dictionary(wanted.map { (activityName($0.salah, day: $0.day).rawValue, $0) }, uniquingKeysWith: { a, _ in a })
+        let byName = Dictionary(wanted.map { (activityName($0.salah).rawValue, $0) }, uniquingKeysWith: { a, _ in a })
         var registered: [String: Bool] = [:]
         for a in center.activities { registered[a.rawValue] = byName[a.rawValue].map { matches(center.schedule(for: a), $0) } ?? true }
 
-        let c = changes(registered: registered, wanted: wanted, keep: keep, fromApp: fromApp, caller: caller?.rawValue)
+        let c = changes(registered: registered, wanted: wanted, keep: keep, fromApp: fromApp,
+                        running: current?.salah, caller: caller?.rawValue)
         if !c.stop.isEmpty { center.stopMonitoring(c.stop.map { DeviceActivityName($0) }) }
         var failure: String?
         for w in c.start {
-            if let e = monitor(activityName(w.salah, day: w.day), from: w.start, to: w.end) { failure = failure ?? e }
+            if let e = monitor(activityName(w.salah), from: w.start, to: w.end) { failure = failure ?? e }
         }
         if let failure { st.trace("لم يقبل iOS جدولة القفل: \(failure)") }
     }
 
     /// يعيد نص الخطأ إن رفض iOS
     @discardableResult
-    private static func monitor(_ name: DeviceActivityName, from start: Date, to end: Date) -> String? {
+    private static func monitor(_ name: DeviceActivityName, from start: Date, to end: Date, repeats: Bool = true) -> String? {
         do {
-            try DeviceActivityCenter().startMonitoring(name, during: schedule(from: start, to: end))
+            try DeviceActivityCenter().startMonitoring(name, during: schedule(from: start, to: end, repeats: repeats))
             return nil
         } catch {
             return "\(error)"
@@ -261,25 +271,45 @@ enum LockScheduler {
     // MARK: Events (من إضافة المراقبة)
 
     /// بلّغ iOS ببداية نافذة
-    static func windowStarted(_ s: Salah, day: String, now: Date = Date()) {
+    static func windowStarted(_ s: Salah, now: Date = Date()) {
         let st = SharedStore.shared
-        let window = DayKey.date(day).flatMap { d in
-            windows(on: d, settings: st.settings, mosque: st.mosque).first { $0.salah == s }
-        }
         let outcome: LockOutcome
-        if let window, !contains(window, now) { outcome = .outsideWindow } else { outcome = beginLock(s, day: day) }
+        if let w = startedWindow(s, now: now, settings: st.settings, mosque: st.mosque) {
+            outcome = beginLock(s, day: w.day)
+        } else {
+            outcome = !st.settings.lockEnabled || !st.settings.hasLocation ? .disabled : .outsideWindow
+        }
         st.trace("بداية \(s.name): \(outcome.text)")
     }
 
     /// بلّغ iOS بنهاية نافذة. يبلّغ أيضاً حين نوقفها نحن، فلا نفك القفل إلا إن خرج الوقت فعلاً.
-    static func windowEnded(_ s: Salah, day: String, now: Date = Date()) {
+    static func windowEnded(_ s: Salah, now: Date = Date()) {
         let st = SharedStore.shared
-        let end = prayerEnd(s, day: day, settings: st.settings)
-        if let end, !hasEnded(end, now: now) { return }
-        endLock(s, day: day)
-        st.trace("نهاية \(s.name)")
+        guard let w = endedWindow(s, now: now, settings: st.settings, mosque: st.mosque) else { return }
+        endLock(s, day: w.day)
+        // إيقاف نافذة لم تبدأ بعد يصل أيضاً كنهاية: لا يُكتب في السجل
+        if now.timeIntervalSince(w.end) < 3600 { st.trace("نهاية \(s.name)") }
         // الصلاة التالية تبدأ في اللحظة نفسها: نقفل لها هنا إن سبقت النهايةُ البداية
-        syncNow(now: max(now, end ?? now))
+        syncNow(now: max(now, w.end))
+    }
+
+    private static func windowsAround(_ s: Salah, _ now: Date, settings: AppSettings, mosque: Mosque?) -> [LockWindow] {
+        [-1, 0, 1]
+            .compactMap { DayKey.calendar.date(byAdding: .day, value: $0, to: now) }
+            .flatMap { windows(on: $0, settings: settings, mosque: mosque) }
+            .filter { $0.salah == s }
+    }
+
+    /// أي يوم تخصّه البداية التي بلّغ عنها iOS
+    static func startedWindow(_ s: Salah, now: Date, settings: AppSettings, mosque: Mosque?) -> LockWindow? {
+        windowsAround(s, now, settings: settings, mosque: mosque).last { contains($0, now) }
+    }
+
+    /// أي نافذة انتهت الآن. nil = النهاية مبكرة (نحن أوقفناها)
+    static func endedWindow(_ s: Salah, now: Date, settings: AppSettings, mosque: Mosque?) -> LockWindow? {
+        let all = windowsAround(s, now, settings: settings, mosque: mosque)
+        if all.contains(where: { $0.start <= now && !hasEnded($0.end, now: now) }) { return nil }
+        return all.last { hasEnded($0.end, now: now) }
     }
 
     static func contains(_ w: LockWindow, _ now: Date) -> Bool {
@@ -287,6 +317,40 @@ enum LockScheduler {
     }
 
     static func hasEnded(_ end: Date, now: Date) -> Bool { now >= end.addingTimeInterval(-tolerance) }
+
+    // MARK: تجربة الإضافة
+
+    /// طريقتان لتسجيل نافذة بدأت قبل دقيقة: أيهما توقظ الإضافة على هذا الجهاز؟
+    enum Probe: String, CaseIterable {
+        case clock, dated
+
+        var name: DeviceActivityName { DeviceActivityName("probe|\(rawValue)") }
+        var label: String { self == .clock ? "بالساعة" : "بالتاريخ" }
+        init?(_ activity: DeviceActivityName) {
+            guard let p = Probe.allCases.first(where: { $0.name == activity }) else { return nil }
+            self = p
+        }
+    }
+
+    /// يسجّل التجربتين. يعيد خطأ iOS إن رفض
+    static func startProbes(now: Date = Date()) -> String? {
+        stopProbes()
+        let start = now.addingTimeInterval(-60), end = now.addingTimeInterval(20 * 60)
+        func dated(_ d: Date) -> DateComponents {
+            DayKey.calendar.dateComponents([.calendar, .timeZone, .month, .day, .hour, .minute, .second], from: d)
+        }
+        do {
+            let center = DeviceActivityCenter()
+            try center.startMonitoring(Probe.clock.name, during: schedule(from: start, to: end))
+            try center.startMonitoring(Probe.dated.name, during: DeviceActivitySchedule(
+                intervalStart: dated(start), intervalEnd: dated(end), repeats: false))
+            return nil
+        } catch {
+            return "\(error)"
+        }
+    }
+
+    static func stopProbes() { DeviceActivityCenter().stopMonitoring(Probe.allCases.map(\.name)) }
 
     // MARK: Shield
 
@@ -378,14 +442,10 @@ enum LockScheduler {
         if !lock.isTest {
             guard st.settings.lockEnabled, st.hasSelection,
                   let end = prayerEnd(lock.salah, day: lock.day, settings: st.settings), now < end else { return }
-            // إن لم تعد النافذة مسجّلة نعيد مراقبتها حتى خروج الوقت
-            let name = activityName(lock.salah, day: lock.day)
-            if !DeviceActivityCenter().activities.contains(name) {
-                monitor(name, from: min(lock.since, end.addingTimeInterval(-minimumWindow)), to: end)
-            }
         }
         st.activeLock = restored
         applyShield()
+        reschedule(now: now)
         WidgetCenter.shared.reloadAllTimelines()
     }
 
@@ -416,7 +476,7 @@ enum LockScheduler {
         st.activeLock = lock
         let name = snoozeName(lock.salah, day: lock.day)
         DeviceActivityCenter().stopMonitoring([name])
-        monitor(name, from: plan.resume, to: plan.activityEnd)
+        monitor(name, from: plan.resume, to: plan.activityEnd, repeats: false)
         NotificationScheduler.scheduleLockReturn(lock.salah, day: lock.day, at: plan.resume)
         WidgetCenter.shared.reloadAllTimelines()
         return plan.resume

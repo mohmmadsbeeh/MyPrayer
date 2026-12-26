@@ -74,7 +74,7 @@ final class SnapshotTests: XCTestCase {
         // القسم يظهر داخل صفحة القفل بعد إذن «مدة استخدام الجهاز»، والمحاكي بلا إذن
         SharedStore.shared.trace("بداية الظهر: \(LockScheduler.LockOutcome.locked.text)")
         SharedStore.shared.trace("بداية العصر: \(LockScheduler.LockOutcome.logged.text)")
-        try await shoot(Pushed { Form { LockCheckSection(expanded: true).themedRows() }.themedList() }, "3b-lock-check")
+        try await shoot(Pushed { Form { LockCheckSection(expanded: true, results: [.init(probe: .clock, seconds: 2), .init(probe: .dated, seconds: nil)]).themedRows() }.themedList() }, "3b-lock-check")
         try await shoot(HubView(), "4-hub")
         let store = SharedStore.shared
         store.settings.sunnahReminders = true

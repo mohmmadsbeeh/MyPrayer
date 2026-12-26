@@ -130,14 +130,41 @@ struct LockView: View {
 /// يبيّن إن كان iOS يوقظ القفل في وقته، وما حدث عند كل صلاة
 struct LockCheckSection: View {
     @Environment(AppModel.self) private var model
-    @State var expanded = false
+    @State private var expanded: Bool
+    @State private var results: [ProbeResult]
+    @State private var running = false
+    @State private var failure: String?
+
+    init(expanded: Bool = false, results: [ProbeResult] = []) {
+        _expanded = State(initialValue: expanded)
+        _results = State(initialValue: results)
+    }
+
+    struct ProbeResult: Identifiable {
+        let probe: LockScheduler.Probe
+        /// بعد كم ثانية أيقظ iOS الإضافة. nil = لم يوقظها
+        let seconds: Int?
+        var id: String { probe.rawValue }
+    }
 
     var body: some View {
         let trace = model.lockTrace
         Section {
             LabeledContent("أقفال مجدولة عند iOS", value: Format.number(LockScheduler.registeredCount))
-            LabeledContent("آخر مرة شغّل iOS القفل",
-                           value: trace.first(where: \.fromExtension).map { stamp($0.date) } ?? String(localized: "لم يحدث بعد"))
+            LabeledContent("آخر مرة شغّل iOS القفل", value: model.lastMonitorWake.map(stamp) ?? String(localized: "لم يحدث بعد"))
+            LabeledContent("توقيع جزء القفل", value: signing)
+            Button { Task { await runProbes() } } label: {
+                HStack {
+                    Text(running ? "لحظات، لا تغلق التطبيق" : "افحص القفل التلقائي")
+                    Spacer()
+                    if running { ProgressView() }
+                }
+            }
+            .disabled(running)
+            if let failure { Text("رفض iOS الفحص: \(failure)").font(.app(.footnote)) }
+            ForEach(results) { r in
+                LabeledContent("التشغيل \(r.probe.label)", value: r.seconds.map { "يعمل (\(Format.number($0)) ث)" } ?? "لا يعمل")
+            }
             if !trace.isEmpty {
                 DisclosureGroup("ما حدث عند أوقات الصلاة", isExpanded: $expanded) {
                     ForEach(Array(trace.prefix(15).enumerated()), id: \.offset) { _, t in
@@ -152,8 +179,33 @@ struct LockCheckSection: View {
         } header: {
             Text("فحص القفل")
         } footer: {
-            Text("إن لم تُقفل التطبيقات عند صلاة، فهنا يظهر السبب.")
+            Text("«افحص القفل التلقائي» يتأكد خلال نصف دقيقة أن iOS يشغّل القفل وحده، دون انتظار الصلاة.")
         }
+    }
+
+    private var signing: String {
+        guard let p = MonitorSigning.problems() else { return "غير معروف" }
+        return p.isEmpty ? "سليم" : p.joined(separator: "، ")
+    }
+
+    private func runProbes() async {
+        running = true
+        results = []
+        let start = Date()
+        failure = LockScheduler.startProbes(now: start)
+        var found: [LockScheduler.Probe: Int] = [:]
+        if failure == nil {
+            for _ in 0..<30 where found.count < LockScheduler.Probe.allCases.count {
+                try? await Task.sleep(for: .seconds(1))
+                let wakes = SharedStore.shared.wakes
+                for p in LockScheduler.Probe.allCases where found[p] == nil {
+                    if let d = wakes[p.name.rawValue], d >= start { found[p] = Int(d.timeIntervalSince(start).rounded(.up)) }
+                }
+            }
+            results = LockScheduler.Probe.allCases.map { ProbeResult(probe: $0, seconds: found[$0]) }
+        }
+        LockScheduler.stopProbes()
+        running = false
     }
 
     private func stamp(_ d: Date) -> String { "\(DayKey.of(d).suffix(5)) \(Format.time(d))" }

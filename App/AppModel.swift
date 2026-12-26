@@ -401,6 +401,9 @@ final class AppModel {
     /// ما حدث عند أوقات الصلاة السابقة
     var lockTrace: [SharedStore.LockTrace] { store.lockTrace }
 
+    /// آخر مرة أيقظ iOS إضافة المراقبة (بلا تجارب الفحص)
+    var lastMonitorWake: Date? { store.wakes.filter { !$0.key.hasPrefix("probe") }.values.max() }
+
     var upcomingLocks: [LockWindow] {
         guard settings.lockEnabled else { return [] }
         return LockScheduler.upcomingWindows(settings: settings, mosque: mosque)
