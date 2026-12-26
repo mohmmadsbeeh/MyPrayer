@@ -44,6 +44,8 @@
 يحتاج **Mac مع Xcode 16 أو أحدث** و **iPhone بنظام iOS 17+**.
 قفل التطبيقات (Family Controls) لا يعمل على المحاكي، ويحتاج **حساب Apple Developer مدفوع** ($99/سنة) لأن الحسابات المجانية لا تدعم Family Controls ولا App Groups للإضافات.
 
+**التوقيع بشهادة وملف تعريف واحد (ESign وما شابه):** غيّر «معرّف الحزمة» وقت التوقيع إلى المعرّف المكتوب في ملف التعريف (`application-identifier` بلا معرّف الفريق). بغير ذلك يعمل كل شيء إلا القفل التلقائي: iOS لا يجد الإضافة ولا يوقظها.
+
 ```bash
 brew install xcodegen
 git clone https://github.com/mohmmadsbeeh/MyPrayer.git && cd MyPrayer

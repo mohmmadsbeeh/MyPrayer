@@ -24,7 +24,7 @@ struct TravelSheet: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
-                SheetHeader(title: "وضع السفر", detail: "القصر والجمع في السفر.", isOn: Binding(get: { active }, set: { set(on: $0) }))
+                SheetHeader(title: "وضع السفر (قصر وجمع)", isOn: Binding(get: { active }, set: { set(on: $0) }))
                 Group {
                     dial
                     HStack(spacing: 10) {
@@ -34,7 +34,7 @@ struct TravelSheet: View {
                 }
                 .opacity(active ? 1 : 0.45)
                 .disabled(!active)
-                Text("الظهر والعصر والعشاء ركعتان. مع الجمع يصير قفل واحد للصلاتين، وتسجيل واحد يسجّلهما معاً. شروط القصر والجمع ومدّتهما تختلف بين المذاهب.")
+                Text("شروط القصر والجمع تختلف بين المذاهب.")
                     .font(.app(.footnote))
                     .foregroundStyle(Theme.paperMute)
                     .fixedSize(horizontal: false, vertical: true)

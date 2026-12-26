@@ -49,13 +49,7 @@ struct AlertSheet: View {
                 .clipShape(RoundedRectangle(cornerRadius: Theme.corner))
                 .padding(.vertical, 16)
 
-                switch alert.kind {
-                case .adhan: voiceList
-                case .tone:
-                    note("نغمة التنبيه الافتراضية في iOS.")
-                case .silent:
-                    note("إشعار بلا صوت. القفل والنشاط الحي يعملان كالعادة.")
-                }
+                if alert.kind == .adhan { voiceList }
             }
             .padding(20)
         }
@@ -112,7 +106,7 @@ struct AlertSheet: View {
             .disabled(importing)
             .overlay(alignment: .top) { Rectangle().fill(Theme.hairline).frame(height: 1) }
 
-            note("الإشعار يُسمع مقطعاً أقل من ٣٠ ثانية (حد iOS). افتح الإشعار، أو اترك التطبيق مفتوحاً وقت الأذان، ليُشغَّل الأذان كاملاً.")
+            note("افتح الإشعار لتسمع الأذان كاملاً.")
         }
     }
 
@@ -269,7 +263,7 @@ struct SoundCreditsView: View {
                 Link("CC BY 3.0", destination: URL(string: "https://creativecommons.org/licenses/by/3.0/")!)
                 Link("CC0 1.0", destination: URL(string: "https://creativecommons.org/publicdomain/zero/1.0/")!)
             } footer: {
-                Text("قُصّت الأصوات وحُوّلت لتناسب الإشعارات. الأصوات التي تضيفها بنفسك تبقى على جهازك فقط.")
+                Text("قُصّت الأصوات وحُوّلت لتناسب الإشعارات.")
             }
         }
         .themedList()

@@ -59,13 +59,8 @@ struct FajrAlarmView: View {
                     .foregroundStyle(Theme.mint)
                     .frame(width: 46, height: 46)
                     .background(Theme.mintSoft, in: RoundedRectangle(cornerRadius: 14))
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("منبّه الفجر").font(.app(size: 19, .bold))
-                    Text(FajrAlarm.isSupported ? "منبّه عالي بشاشة كاملة، حتى لو الجوال صامت"
-                                               : "إشعارات تتكرر حتى تسجّل الصلاة")
-                        .font(.app(.footnote)).foregroundStyle(Theme.paperMute)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
+                Text(FajrAlarm.isSupported ? "منبّه يرنّ حتى أصلّي" : "إشعارات تتكرر حتى أصلّي")
+                    .font(.app(size: 19, .bold))
             }
         }
         .tint(Theme.brandDark)
@@ -106,17 +101,11 @@ struct FajrAlarmView: View {
         VStack(alignment: .leading, spacing: 10) {
             Toggle(isOn: Binding(get: { model.settings.fajrAlarmScan && registered }, set: { on in
                 if on, !registered { scan = .register } else { model.update { $0.fajrAlarmScan = on } }
-            })) { Text("صوّر لتوقفه").font(.app(size: 17, .semibold)) }
+            })) { Text("لا يقف إلا بتصوير السجادة").font(.app(size: 17, .semibold)) }
                 .tint(Theme.brandDark)
-            Text("المنبّه ما بيوقف إلا لما تصوّر سجادة صلاتك. إذا تركته بلا تصوير، يرجع يرنّ.")
-                .font(.app(.footnote)).foregroundStyle(Theme.paperMute)
-                .fixedSize(horizontal: false, vertical: true)
             HStack(spacing: 12) {
                 RugPicture(photo: registered ? Rug.image : nil)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("سجادة الصلاة").font(.app(size: 16, .semibold))
-                    Text("حطّها مكان ما تصلي الفجر").font(.app(.caption)).foregroundStyle(Theme.paperMute)
-                }
+                Text("سجادة الصلاة").font(.app(size: 16, .semibold))
                 Spacer(minLength: 4)
                 Button { scan = registered ? .tryOut : .register } label: {
                     Label(registered ? "جرّب" : "صوّرها", systemImage: "camera")
@@ -153,9 +142,6 @@ struct FajrAlarmView: View {
             if model.settings.fajrAlarm, let next = nextRing {
                 Text("المنبّه القادم: \(Format.shortDate(next))، \(Format.time(next))")
             }
-            Text(model.settings.fajrAlarmScan && registered
-                 ? "يرنّ كل ٥ دقائق حتى تصوّر السجادة أو تسجّل «صلّيت» أو تشرق الشمس."
-                 : "يرنّ كل ١٠ دقائق حتى تسجّل «صلّيت» أو تشرق الشمس.")
         }
         .font(.app(.footnote))
         .foregroundStyle(Theme.paperMute)

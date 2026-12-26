@@ -71,6 +71,9 @@ final class SnapshotTests: XCTestCase {
         try await shoot(MainTabs(), "1-today")
         try await shoot(StatsView(), "2-stats")
         try await shoot(LockView(), "3-lock")
+        // إعدادات القفل تظهر بعد إذن «مدة استخدام الجهاز»، والمحاكي بلا إذن
+        try await shoot(Pushed { Form { LockSettings {}.themedRows() }.themedList() }, "3b-lock-settings")
+        try await shoot(Pushed { Form { LockSettings {}.themedRows() }.themedList().defaultScrollAnchor(.bottom) }, "3c-lock-settings-end")
         try await shoot(HubView(), "4-hub")
         let store = SharedStore.shared
         store.settings.sunnahReminders = true

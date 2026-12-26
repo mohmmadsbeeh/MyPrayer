@@ -37,7 +37,7 @@ struct ImportTimetableView: View {
             Group {
                 Section {
                     PhotosPicker(selection: $item, matching: .images) {
-                        Label(drafts.isEmpty ? "اختر صورة الجدول" : "اختر صورة أخرى", systemImage: "photo.on.rectangle.angled")
+                        Label(drafts.isEmpty ? "اختر لقطة شاشة لأوقات اليوم" : "اختر صورة أخرى", systemImage: "photo.on.rectangle.angled")
                     }
                     if isReading {
                         HStack { ProgressView(); Text("جارٍ قراءة الأوقات…") }
@@ -45,19 +45,15 @@ struct ImportTimetableView: View {
                     if let errorMessage {
                         Label(errorMessage, systemImage: "exclamationmark.triangle").foregroundStyle(.orange)
                     }
-                } footer: {
-                    Text("خذ لقطة شاشة لأوقات **اليوم** من تطبيق Mawaqit أو صفحة مسجدك، ثم اخترها هنا. القراءة تتم على جهازك فقط.")
                 }
 
                 if model.mosque == nil {
                     Section {
                         TextField("اسم المسجد", text: $mosqueName)
                     } header: {
-                        Text("مسجدك")
+                        Text("مسجدك في موقعك الحالي")
                     } footer: {
-                        Text(model.settings.hasLocation
-                             ? "لم تختر مسجداً بعد؛ سيُحفظ بهذا الاسم في موقعك الحالي. يمكنك اختياره من الخريطة لاحقاً."
-                             : "حدّد موقعك أولاً من الإعدادات، أو اختر مسجدك من القائمة، قبل الحفظ.")
+                        if !model.settings.hasLocation { Text("حدّد موقعك أولاً من الإعدادات.") }
                     }
                 }
 

@@ -21,97 +21,9 @@ struct LockView: View {
                         Button("السماح الآن") { Task { await model.requestScreenTime() } }
                     }
                 } else {
-                    Section {
-                        Toggle("قفل التطبيقات وقت الصلاة", isOn: model.binding(\.lockEnabled))
-                            .disabled(!model.hasSelection)
-                    } footer: {
-                        Text(model.hasSelection ? "عند دخول وقت الصلاة تُقفل التطبيقات المختارة حتى تضغط «صلّيت»."
-                                                : "اختر التطبيقات أولاً.")
-                    }
-
-                    Section("التطبيقات المقفلة") {
-                        Button {
-                            pickerSelection = model.selection
-                            showPicker = true
-                        } label: {
-                            HStack {
-                                Label("اختيار التطبيقات والمواقع", systemImage: "apps.iphone")
-                                Spacer()
-                                Text(model.selectionSummary).foregroundStyle(.secondary).font(.app(.footnote))
-                            }
-                        }
-                        ForEach(Array(model.selection.applicationTokens.prefix(8)), id: \.self) { token in
-                            Label(token)
-                        }
-                        ForEach(Array(model.selection.categoryTokens.prefix(5)), id: \.self) { token in
-                            Label(token)
-                        }
-                    }
-
-                    Section {
-                        Picker("البداية", selection: model.binding(\.lockTrigger)) {
-                            ForEach(LockTrigger.allCases) { t in
-                                Text(t.name).tag(t)
-                            }
-                        }
-                        .disabled(model.mosque == nil)
-                        Stepper("بعد \(model.settings.lockDelayMinutes) دقيقة",
-                                value: model.binding(\.lockDelayMinutes), in: 0...30, step: 5)
-                    } header: {
-                        Text("متى يبدأ القفل؟")
-                    } footer: {
-                        Text("يبقى القفل حتى تسجّل صلاتك أو يخرج وقتها: الفجر حتى الشروق، والعشاء حتى الفجر.")
-                    }
-
-                    Section {
-                        Picker("ذكّرني لاحقاً بعد", selection: model.binding(\.snoozeMinutes)) {
-                            ForEach([5, 10, 15], id: \.self) { m in Text("\(m) دقائق").tag(m) }
-                        }
-                    } footer: {
-                        Text("«ذكّرني لاحقاً» يفتح التطبيقات لهذه المدة ثم يعود القفل إن لم تسجّل صلاتك.")
-                    }
-
-                    Section("الصلوات التي تُقفل عندها") {
-                        ForEach(Salah.allCases) { s in
-                            Toggle(isOn: Binding(
-                                get: { model.settings.lockedPrayers.contains(s) },
-                                set: { on in model.update { if on { $0.lockedPrayers.insert(s) } else { $0.lockedPrayers.remove(s) } } }
-                            )) {
-                                Label(s.name, systemImage: s.symbol)
-                            }
-                        }
-                    }
-
-                    if !model.upcomingLocks.isEmpty {
-                        Section("الأقفال القادمة") {
-                            ForEach(model.upcomingLocks) { w in
-                                HStack {
-                                    Text(w.salah.name(on: w.start))
-                                    Spacer()
-                                    Text("\(Format.time(w.start)) ← \(Format.time(w.end))")
-                                        .foregroundStyle(.secondary)
-                                        .font(.app(.footnote))
-                                }
-                            }
-                        }
-                    }
-
-                    Section {
-                        Picker("حد الفك الطارئ يومياً", selection: model.binding(\.emergencyDailyLimit)) {
-                            ForEach([1, 2, 3, 5], id: \.self) { n in Text("\(n) مرات").tag(n) }
-                            Text("بلا حد").tag(0)
-                        }
-                    } header: {
-                        Text("الفك الطارئ")
-                    } footer: {
-                        Text("آخر ٧ أيام: \(model.emergencyCount(days: 7)) — اليوم: \(model.emergencyCount(days: 1))")
-                    }
-
-                    Section {
-                        Button("جرّب القفل الآن") { model.testLock() }
-                            .disabled(!model.hasSelection || model.activeLock != nil)
-                    } footer: {
-                        Text("يقفل التطبيقات الآن للتجربة؛ اضغط «صلّيت» داخل صلاتي لإنهائه. لا يُحسب من الفك الطارئ.")
+                    LockSettings {
+                        pickerSelection = model.selection
+                        showPicker = true
                     }
                 }
             }
@@ -121,6 +33,90 @@ struct LockView: View {
             .rootTitle("قفل التطبيقات")
             .familyActivityPicker(isPresented: $showPicker, selection: $pickerSelection)
             .onChange(of: pickerSelection) { _, new in model.setSelection(new) }
+        }
+    }
+}
+
+/// أقسام القفل بعد السماح بـ«مدة استخدام الجهاز»
+struct LockSettings: View {
+    @Environment(AppModel.self) private var model
+    let chooseApps: () -> Void
+
+    var body: some View {
+        Section {
+            Toggle(model.hasSelection ? "اقفل التطبيقات حتى أصلّي" : "اختر التطبيقات أولاً لتشغيل القفل",
+                   isOn: model.binding(\.lockEnabled))
+                .disabled(!model.hasSelection)
+        }
+
+        Section("التطبيقات المقفلة") {
+            Button(action: chooseApps) {
+                HStack {
+                    Label("اختيار التطبيقات والمواقع", systemImage: "apps.iphone")
+                    Spacer()
+                    Text(model.selectionSummary).foregroundStyle(.secondary).font(.app(.footnote))
+                }
+            }
+            ForEach(Array(model.selection.applicationTokens.prefix(8)), id: \.self) { token in
+                Label(token)
+            }
+            ForEach(Array(model.selection.categoryTokens.prefix(5)), id: \.self) { token in
+                Label(token)
+            }
+        }
+
+        Section {
+            Picker("يبدأ القفل", selection: model.binding(\.lockTrigger)) {
+                ForEach(LockTrigger.allCases) { t in
+                    Text(t.name).tag(t)
+                }
+            }
+            .disabled(model.mosque == nil)
+            Stepper("تأخير بداية القفل: \(model.settings.lockDelayMinutes) د",
+                    value: model.binding(\.lockDelayMinutes), in: 0...30, step: 5)
+        }
+
+        Section("فتح التطبيقات قبل الصلاة") {
+            Picker("«ذكّرني لاحقاً» يفتحها", selection: model.binding(\.snoozeMinutes)) {
+                ForEach([5, 10, 15], id: \.self) { m in Text("\(m) د").tag(m) }
+            }
+            Picker("التخطي الطارئ في اليوم", selection: model.binding(\.emergencyDailyLimit)) {
+                Text("مرة").tag(1)
+                Text("مرتان").tag(2)
+                ForEach([3, 5], id: \.self) { n in Text("\(n) مرات").tag(n) }
+                Text("بلا حد").tag(0)
+            }
+            LabeledContent("تخطّيت آخر ٧ أيام", value: Format.number(model.emergencyCount(days: 7)))
+        }
+
+        Section("الصلوات التي تُقفل عندها") {
+            ForEach(Salah.allCases) { s in
+                Toggle(isOn: Binding(
+                    get: { model.settings.lockedPrayers.contains(s) },
+                    set: { on in model.update { if on { $0.lockedPrayers.insert(s) } else { $0.lockedPrayers.remove(s) } } }
+                )) {
+                    Label(s.name, systemImage: s.symbol)
+                }
+            }
+        }
+
+        if !model.upcomingLocks.isEmpty {
+            Section("الأقفال القادمة") {
+                ForEach(model.upcomingLocks) { w in
+                    HStack {
+                        Text(w.salah.name(on: w.start))
+                        Spacer()
+                        Text("\(Format.time(w.start)) ← \(Format.time(w.end))")
+                            .foregroundStyle(.secondary)
+                            .font(.app(.footnote))
+                    }
+                }
+            }
+        }
+
+        Section {
+            Button("جرّب القفل الآن («صلّيت» تنهيه)") { model.testLock() }
+                .disabled(!model.hasSelection || model.activeLock != nil)
         }
     }
 }
