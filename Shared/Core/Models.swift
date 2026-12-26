@@ -57,17 +57,13 @@ enum SigningProfile {
 
     /// الملف موقّع (CMS) وبداخله plist كنص عادي
     static func groups(in data: Data) -> [String] {
-        entitlements(in: data)?["com.apple.security.application-groups"] as? [String] ?? []
-    }
-
-    /// الصلاحيات المسموحة في ملف تعريف
-    static func entitlements(in data: Data) -> [String: Any]? {
         guard let start = data.range(of: Data("<?xml".utf8)),
               let end = data.range(of: Data("</plist>".utf8), in: start.lowerBound..<data.endIndex),
               let plist = try? PropertyListSerialization.propertyList(
                 from: data.subdata(in: start.lowerBound..<end.upperBound), format: nil) as? [String: Any],
-              let ents = plist["Entitlements"] as? [String: Any] else { return nil }
-        return ents
+              let ents = plist["Entitlements"] as? [String: Any],
+              let groups = ents["com.apple.security.application-groups"] as? [String] else { return [] }
+        return groups
     }
 }
 

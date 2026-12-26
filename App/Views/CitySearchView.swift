@@ -93,9 +93,7 @@ struct CitySearchView: View {
                     }
                     .disabled(manualCoordinate == nil)
                 } header: {
-                    Text("إحداثيات يدوية")
-                } footer: {
-                    Text("انسخها من خرائط Apple أو Google: اضغط مطوّلاً على المكان لتظهر الإحداثيات.")
+                    Text("إحداثيات منسوخة من الخرائط")
                 }
             }
             .themedRows()

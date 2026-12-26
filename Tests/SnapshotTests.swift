@@ -71,11 +71,9 @@ final class SnapshotTests: XCTestCase {
         try await shoot(MainTabs(), "1-today")
         try await shoot(StatsView(), "2-stats")
         try await shoot(LockView(), "3-lock")
-        // القسم يظهر داخل صفحة القفل بعد إذن «مدة استخدام الجهاز»، والمحاكي بلا إذن
-        SharedStore.shared.trace("بداية الظهر: \(LockScheduler.LockOutcome.locked.text)")
-        SharedStore.shared.trace("بداية العصر: \(LockScheduler.LockOutcome.logged.text)")
-        try await shoot(Pushed { Form { ShortcutLockSection(expanded: true).themedRows() }.themedList() }, "3c-lock-shortcut")
-        try await shoot(Pushed { Form { LockCheckSection(expanded: true, results: [.init(probe: .clock, seconds: 2), .init(probe: .dated, seconds: nil)]).themedRows() }.themedList() }, "3b-lock-check")
+        // إعدادات القفل تظهر بعد إذن «مدة استخدام الجهاز»، والمحاكي بلا إذن
+        try await shoot(Pushed { Form { LockSettings {}.themedRows() }.themedList() }, "3b-lock-settings")
+        try await shoot(Pushed { Form { LockSettings {}.themedRows() }.themedList().defaultScrollAnchor(.bottom) }, "3c-lock-settings-end")
         try await shoot(HubView(), "4-hub")
         let store = SharedStore.shared
         store.settings.sunnahReminders = true

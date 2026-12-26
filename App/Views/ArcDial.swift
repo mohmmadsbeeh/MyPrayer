@@ -161,15 +161,11 @@ struct ArcDial<Center: View>: View {
 /// رأس ورقة: عنوان ومفتاح وسطر شرح
 struct SheetHeader: View {
     let title: LocalizedStringKey
-    let detail: LocalizedStringKey
     @Binding var isOn: Bool
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Toggle(isOn: $isOn) { Text(title).font(.app(size: 24, .bold)) }
-                .tint(Theme.brandDark)
-            Text(detail).font(.app(.callout)).foregroundStyle(Theme.paperMute)
-        }
+        Toggle(isOn: $isOn) { Text(title).font(.app(size: 24, .bold)) }
+            .tint(Theme.brandDark)
     }
 }
 

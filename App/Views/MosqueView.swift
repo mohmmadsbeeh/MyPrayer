@@ -20,8 +20,6 @@ struct MosqueView: View {
                         Button { showImport = true } label: {
                             Label("استيراد أوقات مسجدي من صورة (Mawaqit…)", systemImage: "text.viewfinder")
                         }
-                    } footer: {
-                        Text("أو اختر مسجدك من القائمة بالأسفل.")
                     }
                 }
 
@@ -64,7 +62,7 @@ struct MosqueView: View {
                         }
                     }
                 } header: {
-                    Text("المساجد القريبة")
+                    Text(model.mosque == nil ? "اختر مسجدك من القريبة" : "المساجد القريبة")
                 }
             }
             .themedRows()
@@ -143,9 +141,7 @@ struct MosqueView: View {
             Stepper("تذكير قبل الإقامة بـ \(model.settings.iqamaReminderMinutes) دقيقة",
                     value: model.binding(\.iqamaReminderMinutes), in: 0...30, step: 5)
         } header: {
-            Text("أوقات الإقامة")
-        } footer: {
-            Text("انسخها من جدول مسجدك (أو من تطبيق المسجد): إما دقائق بعد الأذان، أو وقت ثابت. يمكنك جعل القفل يبدأ عند الإقامة من تبويب «القفل».")
+            Text("أوقات الإقامة من جدول مسجدي")
         }
     }
 }

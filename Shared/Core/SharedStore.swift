@@ -29,11 +29,6 @@ final class SharedStore {
         static let adhkar = "adhkar.v1"
         static let decodeFailures = "decodeFailures.v1"
         static let widgetPing = "widgetPing.v1"
-        /// سجل القفل: ما كتبه التطبيق، وما كتبته الإضافات
-        static let traceApp = "lockTrace.app.v1"
-        static let traceExtension = "lockTrace.ext.v1"
-        /// آخر مرة أيقظ iOS إضافة المراقبة، لكل نافذة
-        static let wakes = "monitorWakes.v1"
         static let adopted = "adopted.v1"
         static let mirrorSeeded = "mirrorSeeded.v1"
 
@@ -107,56 +102,6 @@ final class SharedStore {
             .compactMap { $0 }
             .compactMap { try? decoder.decode(WidgetPing.self, from: $0) }
             .max { $0.date < $1.date }
-    }
-
-    // MARK: سجل القفل
-
-    /// ما حدث عند وقت كل صلاة (يظهر في صفحة القفل)
-    struct LockTrace: Codable, Equatable {
-        var date: Date
-        var text: String
-        var fromExtension: Bool
-    }
-
-    /// كل جهة تكتب في مفتاحها، والإضافة تكتب نسختين حتى يراها التطبيق مع أي توقيع
-    func trace(_ text: String, now: Date = Date()) {
-        let ext = !AppGroup.isApp
-        let key = ext ? Key.traceExtension : Key.traceApp
-        let old = traces(key)
-        // نفس الخطأ عند كل فتح للتطبيق لا يملأ السجل
-        if let last = old.last, last.text == text, now.timeIntervalSince(last.date) < 3600 { return }
-        let list = old + [LockTrace(date: now, text: text, fromExtension: ext)]
-        guard let d = try? encoder.encode(Array(list.suffix(20))) else { return }
-        defaults.set(d, forKey: key)
-        if ext { KeychainMirror.write(d, key) }
-    }
-
-    private func traces(_ key: String) -> [LockTrace] {
-        [defaults.data(forKey: key), KeychainMirror.read(key)]
-            .compactMap { $0 }
-            .compactMap { try? decoder.decode([LockTrace].self, from: $0) }
-            .max { ($0.last?.date ?? .distantPast) < ($1.last?.date ?? .distantPast) } ?? []
-    }
-
-    /// من الأحدث إلى الأقدم
-    var lockTrace: [LockTrace] {
-        (traces(Key.traceApp) + traces(Key.traceExtension)).sorted { $0.date > $1.date }
-    }
-
-    /// أول ما تفعله الإضافة حين يوقظها iOS، قبل أي عمل قد يفشل
-    func recordWake(_ activity: String, now: Date = Date()) {
-        var all = wakes.filter { now.timeIntervalSince($0.value) < 7 * 86400 }
-        all[activity] = now
-        guard let d = try? encoder.encode(all) else { return }
-        defaults.set(d, forKey: Key.wakes)
-        KeychainMirror.write(d, Key.wakes)
-    }
-
-    var wakes: [String: Date] {
-        [defaults.data(forKey: Key.wakes), KeychainMirror.read(Key.wakes)]
-            .compactMap { $0 }
-            .compactMap { try? decoder.decode([String: Date].self, from: $0) }
-            .max { ($0.values.max() ?? .distantPast) < ($1.values.max() ?? .distantPast) } ?? [:]
     }
 
     /// آخر قيمة مفكوكة لكل مفتاح مع بياناتها الخام: لا نفك JSON من جديد إن لم تتغيّر البيانات
@@ -313,10 +258,6 @@ final class SharedStore {
     func eraseAll() {
         for key in Key.shared { setRaw(nil, key) }
         defaults.removeObject(forKey: Key.decodeFailures)
-        for key in [Key.traceApp, Key.traceExtension, Key.wakes] {
-            defaults.removeObject(forKey: key)
-            KeychainMirror.remove(key)
-        }
         for folder in [AppGroup.soundsFolder, AdhanLibrary.fullFolder].compactMap({ $0 }) {
             try? FileManager.default.removeItem(at: folder)
         }

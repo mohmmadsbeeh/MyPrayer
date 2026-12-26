@@ -126,7 +126,7 @@ struct HubView: View {
                             }
                         }
                     }
-                    Text("اضغط مطوّلاً على أي مربع لتثبيته في شاشة اليوم.")
+                    Text("اضغط مطوّلاً للتثبيت في شاشة اليوم")
                         .font(.app(.footnote))
                         .foregroundStyle(Theme.paperMute)
                         .padding(.horizontal, 4)

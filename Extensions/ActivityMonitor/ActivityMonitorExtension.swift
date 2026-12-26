@@ -6,8 +6,6 @@ import Foundation
 class ActivityMonitorExtension: DeviceActivityMonitor {
     override func intervalDidStart(for activity: DeviceActivityName) {
         super.intervalDidStart(for: activity)
-        SharedStore.shared.recordWake(activity.rawValue)
-        if LockScheduler.Probe(activity) != nil { return }
         if let s = LockScheduler.parse(activity) {
             LockScheduler.windowStarted(s)
         } else if let p = LockScheduler.parseSnooze(activity) {
@@ -18,9 +16,6 @@ class ActivityMonitorExtension: DeviceActivityMonitor {
 
     override func intervalDidEnd(for activity: DeviceActivityName) {
         super.intervalDidEnd(for: activity)
-        // إيقاف التجربة يصل كنهاية
-        if LockScheduler.Probe(activity) != nil { return }
-        SharedStore.shared.recordWake(activity.rawValue)
         if let s = LockScheduler.parse(activity) { LockScheduler.windowEnded(s) }
         finish(activity)
     }

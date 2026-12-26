@@ -19,7 +19,6 @@ struct SettingsView: View {
             locationSection
             calculationSection
             notificationSection
-            soundsSection
             displaySection
             dataSection
             aboutSection
@@ -63,8 +62,7 @@ struct SettingsView: View {
                 if location.isLocating { ProgressView() }
             }
             if model.settings.manualLocation {
-                Text("موقع يدوي — لا يتغير تلقائياً عند السفر").font(.app(.caption)).foregroundStyle(.secondary)
-                Button("استخدام موقعي الحالي (GPS)") {
+                Button("الرجوع إلى موقعي التلقائي (GPS)") {
                     model.useGPS()
                     location.request()
                 }
@@ -110,22 +108,18 @@ struct SettingsView: View {
                     }
                 }
             } header: {
-                Text("تعديل أوقات الأذان (دقائق)")
-            } footer: {
-                Text("لمطابقة جدول مسجدك. يُضبط تلقائياً عند الاستيراد من صورة.")
+                Text("مطابقة الأذان مع جدول مسجدي (بالدقائق)")
             }
 
             Section {
                 Stepper(value: model.binding(\.hijriAdjust), in: -2...2) {
                     HStack {
-                        Text("تعديل التاريخ الهجري")
+                        Text("تعديل الهجري (±يوم)")
                         Spacer()
                         Text(Format.hijri(Date(), adjust: model.settings.hijriAdjust))
                             .font(.app(.footnote)).foregroundStyle(.secondary)
                     }
                 }
-            } footer: {
-                Text("حسب رؤية الهلال في بلدك.")
             }
         }
     }
@@ -169,22 +163,12 @@ struct SettingsView: View {
         }
     }
 
-    private var soundsSection: some View {
-        Section {
-            NavigationLink { SoundCreditsView() } label: { Text("حقوق الأصوات") }
-        } footer: {
-            Text("اختر لكل صلاة أذاناً أو نغمة أو صامتاً، وأضف أذانك الخاص، من زر السماعة بجانب كل صلاة.")
-        }
-    }
-
     private var displaySection: some View {
         Section {
             Toggle("عدّ تنازلي على شاشة القفل (نشاط حيّ)", isOn: model.binding(\.liveActivity))
-            Button("لغة التطبيق") { openSettings() }
+            Button("تغيير لغة التطبيق") { openSettings() }
         } header: {
             Text("العرض")
-        } footer: {
-            Text("اللغة: العربية أو English أو Türkçe، من إعدادات الجهاز لهذا التطبيق.")
         }
     }
 
@@ -205,13 +189,12 @@ struct SettingsView: View {
             Button("حذف كل البيانات", role: .destructive) { confirmErase = true }
         } header: {
             Text("البيانات والخصوصية")
-        } footer: {
-            Text("كل بياناتك على جهازك وفي iCloud الخاص بك فقط. لا خوادم ولا تتبّع.")
         }
     }
 
     private var aboutSection: some View {
         Section {
+            NavigationLink { SoundCreditsView() } label: { Text("حقوق الأصوات") }
             LabeledContent("الإصدار", value: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "")
             LabeledContent("مشاركة البيانات", value: AppGroup.isShared ? String(localized: "مجموعة التطبيق")
                                                                        : String(localized: "سلسلة المفاتيح"))
@@ -221,8 +204,6 @@ struct SettingsView: View {
                     ForEach(model.diagnostics, id: \.self) { Text($0).font(.caption2.monospaced()) }
                 }
             }
-        } footer: {
-            Text("صلاتي — تطبيق شخصي.")
         }
     }
 

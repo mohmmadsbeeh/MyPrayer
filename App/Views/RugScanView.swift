@@ -135,8 +135,6 @@ struct RugScanView: View {
                 // حتى لا تعلق مع كاميرا معطّلة أو سجادة غير موجودة
                 if showFallback || allowed == false {
                     HoldButton(title: "إيقاف بلا تصوير: اضغط مطوّلاً ٥ ثوانٍ", seconds: 5, color: .white) { done(true) }
-                } else {
-                    Text("إذا تركت التطبيق بلا تصوير، يرجع يرنّ.").font(.app(.footnote)).opacity(0.8)
                 }
             }
         }

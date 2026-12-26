@@ -14,7 +14,7 @@ struct SunnahSheet: View {
             let date = Sunnah.activeDate(now: now, settings: model.settings)
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
-                    SheetHeader(title: "السنن", detail: "تذكير لكل صلاة سنّة.", isOn: reminders)
+                    SheetHeader(title: "التذكير بالسنن", isOn: reminders)
                     if let today = model.times(on: now), let day = model.times(on: date), let nextFajr = nextFajr(after: date) {
                         Group {
                             dial(today)
@@ -166,7 +166,6 @@ struct SunnahSheet: View {
     private func note(_ lastThird: Date) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             Text("الثلث الأخير من الليل يبدأ \(Format.time(lastThird))").font(.app(.subheadline, .medium))
-            Text("السنن اختيارية: لا تؤثر على سلسلتك ولا تقفل التطبيقات.")
             Text(verbatim: "مسلم ٧٢٠ · ٧٢٨ · ٨٨١ · البخاري ٩٩٨ · ١١٤٥")
         }
         .font(.app(.footnote))

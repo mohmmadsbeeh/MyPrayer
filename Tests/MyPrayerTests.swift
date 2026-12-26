@@ -228,40 +228,6 @@ final class LockSchedulerTests: XCTestCase {
         }
     }
 
-    func testShortcutRunIsNotCountedAsMonitorWake() async throws {
-        let store = SharedStore.shared
-        let monitor = store.wakes.filter { $0.key != CheckLockIntent.wakeKey }
-        let before = Date()
-        _ = try await CheckLockIntent().perform()
-        XCTAssertGreaterThanOrEqual(try XCTUnwrap(store.wakes[CheckLockIntent.wakeKey]), before.addingTimeInterval(-1))
-        XCTAssertEqual(store.wakes.filter { $0.key != CheckLockIntent.wakeKey }, monitor)
-    }
-
-    func testMonitorSigningProblems() {
-        let family = "com.apple.developer.family-controls", group = "com.apple.security.application-groups"
-        func check(_ signed: [String: Any]?, _ profile: [String: Any]? = nil) -> Int {
-            MonitorSigning.problems(bundleID: "a.b.monitor", appID: "a.b", signed: signed, profile: profile).count
-        }
-        let good: [String: Any] = [family: true, group: ["group.x"], "application-identifier": "T.a.b.monitor"]
-        XCTAssertEqual(check(good), 0)
-        XCTAssertEqual(check(good, [family: true, "application-identifier": "T.*"]), 0)
-        // ملف تعريف واحد لكل الأجزاء: يعمل إن طابق معرّف التطبيق المثبَّت
-        XCTAssertEqual(check([family: true, group: ["group.x"], "application-identifier": "T.a.b"]), 0)
-        XCTAssertEqual(check([family: true, group: ["group.x"], "application-identifier": "T.x.y"]), 1)
-        XCTAssertEqual(check(good, ["application-identifier": "T.x.y"]), 2)
-        XCTAssertEqual(check(nil), 1)
-        XCTAssertEqual(check([group: ["group.x"]]), 1)
-        XCTAssertEqual(MonitorSigning.problems(bundleID: "z.monitor", appID: "a.b", signed: good, profile: nil).count, 2)
-    }
-
-    func testReadsEntitlementsFromBinary() throws {
-        let plist = try PropertyListSerialization.data(fromPropertyList: ["k": true], format: .xml, options: 0)
-        let n = UInt32(plist.count + 8)
-        let blob = Data([0xFA, 0xDE, 0x71, 0x71]) + Data([UInt8(n >> 24), UInt8(n >> 16 & 255), UInt8(n >> 8 & 255), UInt8(n & 255)]) + plist
-        XCTAssertEqual(MonitorSigning.signedEntitlements(in: Data([1, 2, 3]) + blob + Data([9, 9]))?["k"] as? Bool, true)
-        XCTAssertNil(MonitorSigning.signedEntitlements(in: Data([1, 2, 3])))
-    }
-
     func testOldActiveLockDecodes() throws {
         let json = #"{"salah":"asr","day":"2026-04-02","since":0}"#
         let lock = try JSONDecoder().decode(ActiveLock.self, from: Data(json.utf8))

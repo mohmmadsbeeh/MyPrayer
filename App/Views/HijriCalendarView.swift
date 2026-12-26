@@ -96,7 +96,7 @@ struct HijriCalendarView: View {
                 }
                 .padding(.vertical, 4)
             } footer: {
-                Text("تقويم أم القرى. يمكنك تعديله ±يوم من الإعدادات حسب رؤية الهلال في بلدك.")
+                Text("تقويم أم القرى")
             }
 
             let events = cells.compactMap { c in c.event.map { ($0, c.gregorian ?? Date()) } }

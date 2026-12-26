@@ -23,14 +23,12 @@ struct StatsView: View {
                         }
                         .buttonStyle(PressableStyle())
                         .accessibilityHint(Text("يعدّل رقم السلسلة"))
-                        .alert("رقم السلسلة", isPresented: $editStreak) {
+                        .alert("عدّل رقم السلسلة", isPresented: $editStreak) {
                             TextField("السلسلة الحالية", text: $streakText).keyboardType(.numberPad)
                             Button("حفظ") {
                                 if let n = Quran.number(streakText), n <= 100_000 { model.setStreak(n) }
                             }
                             Button("إلغاء", role: .cancel) {}
-                        } message: {
-                            Text("اكتب رقمك من تطبيقك القديم، والعدّ يكمل منه مع كل صلاة في وقتها.")
                         }
                         stat(Format.number(model.bestStreak), "أفضل سلسلة", "trophy.fill", Theme.gold)
                         stat(Format.number(model.count(.mosque, days: 30)), "في المسجد (٣٠ يوم)", "building.columns.fill", Theme.brand)
@@ -87,7 +85,6 @@ struct StatsView: View {
 
                     Card {
                         Text("المحطات").font(.app(.headline))
-                        Text("كل صلاة في وقتها تزيد السلسلة، و«فاتتني» تعيدها إلى الصفر.").font(.app(.caption)).foregroundStyle(.secondary)
                         LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 3), spacing: 12) {
                             ForEach(Milestone.all) { m in
                                 let reached = model.bestStreak >= m.rawValue
