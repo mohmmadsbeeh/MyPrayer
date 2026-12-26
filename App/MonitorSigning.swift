@@ -2,6 +2,8 @@ import Foundation
 
 /// هل وُقّع الجزء الذي يقفل التطبيقات (ActivityMonitor) بالصلاحيات التي يحتاجها؟
 /// أدوات التوقيع قد تحذف صلاحية أو تغيّر معرّفاً، فيتجاهل iOS الإضافة بلا أي خطأ.
+/// مجرَّب على الجهاز: مع ملف تعريف واحد لكل الأجزاء، لا يوقظ iOS الإضافة إلا إن كان معرّف التطبيق
+/// المثبَّت هو نفسه المعرّف الذي في الشهادة.
 enum MonitorSigning {
     /// فارغة = سليم. nil = لا يمكن القراءة
     static func problems() -> [String]? {
@@ -23,19 +25,26 @@ enum MonitorSigning {
         let family = "com.apple.developer.family-controls"
         if signed[family] as? Bool != true { out.append("إذن القفل ناقص") }
         if (signed["com.apple.security.application-groups"] as? [String] ?? []).isEmpty { out.append("المجموعة المشتركة ناقصة") }
-        if !allows(signed["application-identifier"], bundleID) { out.append("موقّع بمعرّف جزء آخر") }
+        if let id = identifier(signed["application-identifier"]), !matches(id, bundleID), !matches(id, appID) {
+            out.append("معرّف الحزمة لا يطابق الشهادة. المطلوب: \(id)")
+        }
         if let profile {
             if profile[family] as? Bool != true { out.append("ملف التعريف بلا إذن القفل") }
-            if !allows(profile["application-identifier"], bundleID) { out.append("ملف التعريف لمعرّف آخر") }
+            if let id = identifier(profile["application-identifier"]), !matches(id, bundleID), !matches(id, appID) {
+                out.append("ملف التعريف لمعرّف آخر")
+            }
         }
         return out
     }
 
-    /// «TEAM.com.x.app» أو «TEAM.com.x.*». غياب القيمة ليس خطأ
-    private static func allows(_ value: Any?, _ bundleID: String) -> Bool {
-        guard let full = value as? String, let dot = full.firstIndex(of: ".") else { return true }
-        let id = String(full[full.index(after: dot)...])
-        return id.hasSuffix("*") ? bundleID.hasPrefix(id.dropLast()) : id == bundleID
+    /// «TEAM.com.x.app» بلا معرّف الفريق. غياب القيمة ليس خطأ
+    private static func identifier(_ value: Any?) -> String? {
+        guard let full = value as? String, let dot = full.firstIndex(of: ".") else { return nil }
+        return String(full[full.index(after: dot)...])
+    }
+
+    private static func matches(_ id: String, _ bundleID: String) -> Bool {
+        id.hasSuffix("*") ? bundleID.hasPrefix(id.dropLast()) : id == bundleID
     }
 
     /// الصلاحيات من توقيع الملف التنفيذي نفسه (كتلة 0xFADE7171: الطول ثم plist)

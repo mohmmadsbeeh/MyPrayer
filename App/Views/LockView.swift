@@ -149,7 +149,11 @@ struct ShortcutLockSection: View {
             } ?? "لم يُضف بعد")
             DisclosureGroup("طريقة الإضافة", isExpanded: $expanded) {
                 ForEach(Array(steps.enumerated()), id: \.offset) { i, step in
-                    Text("\(Format.number(i + 1)). \(step)").font(.app(.footnote))
+                    HStack(alignment: .firstTextBaseline, spacing: 8) {
+                        Text(Format.number(i + 1)).foregroundStyle(.secondary)
+                        Text(step)
+                    }
+                    .font(.app(.footnote))
                 }
             }
             Link("افتح الاختصارات", destination: URL(string: "shortcuts://")!)

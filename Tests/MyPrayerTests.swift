@@ -245,7 +245,10 @@ final class LockSchedulerTests: XCTestCase {
         let good: [String: Any] = [family: true, group: ["group.x"], "application-identifier": "T.a.b.monitor"]
         XCTAssertEqual(check(good), 0)
         XCTAssertEqual(check(good, [family: true, "application-identifier": "T.*"]), 0)
-        XCTAssertEqual(check(good, ["application-identifier": "T.a.b"]), 2)
+        // ملف تعريف واحد لكل الأجزاء: يعمل إن طابق معرّف التطبيق المثبَّت
+        XCTAssertEqual(check([family: true, group: ["group.x"], "application-identifier": "T.a.b"]), 0)
+        XCTAssertEqual(check([family: true, group: ["group.x"], "application-identifier": "T.x.y"]), 1)
+        XCTAssertEqual(check(good, ["application-identifier": "T.x.y"]), 2)
         XCTAssertEqual(check(nil), 1)
         XCTAssertEqual(check([group: ["group.x"]]), 1)
         XCTAssertEqual(MonitorSigning.problems(bundleID: "z.monitor", appID: "a.b", signed: good, profile: nil).count, 2)
