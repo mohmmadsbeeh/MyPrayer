@@ -402,7 +402,10 @@ final class AppModel {
     var lockTrace: [SharedStore.LockTrace] { store.lockTrace }
 
     /// آخر مرة أيقظ iOS إضافة المراقبة (بلا تجارب الفحص)
-    var lastMonitorWake: Date? { store.wakes.filter { !$0.key.hasPrefix("probe") }.values.max() }
+    var lastMonitorWake: Date? { store.wakes.filter { !$0.key.hasPrefix("probe") && $0.key != CheckLockIntent.wakeKey }.values.max() }
+
+    /// آخر مرة شغّل الاختصار التلقائي الفحص
+    var lastShortcutRun: Date? { store.wakes[CheckLockIntent.wakeKey] }
 
     var upcomingLocks: [LockWindow] {
         guard settings.lockEnabled else { return [] }

@@ -228,6 +228,15 @@ final class LockSchedulerTests: XCTestCase {
         }
     }
 
+    func testShortcutRunIsNotCountedAsMonitorWake() async throws {
+        let store = SharedStore.shared
+        let monitor = store.wakes.filter { $0.key != CheckLockIntent.wakeKey }
+        let before = Date()
+        _ = try await CheckLockIntent().perform()
+        XCTAssertGreaterThanOrEqual(try XCTUnwrap(store.wakes[CheckLockIntent.wakeKey]), before.addingTimeInterval(-1))
+        XCTAssertEqual(store.wakes.filter { $0.key != CheckLockIntent.wakeKey }, monitor)
+    }
+
     func testMonitorSigningProblems() {
         let family = "com.apple.developer.family-controls", group = "com.apple.security.application-groups"
         func check(_ signed: [String: Any]?, _ profile: [String: Any]? = nil) -> Int {

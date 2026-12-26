@@ -114,6 +114,7 @@ struct LockView: View {
                         Text("يقفل التطبيقات الآن للتجربة؛ اضغط «صلّيت» داخل صلاتي لإنهائه. لا يُحسب من الفك الطارئ.")
                     }
 
+                    ShortcutLockSection()
                     LockCheckSection()
                 }
             }
@@ -123,6 +124,39 @@ struct LockView: View {
             .rootTitle("قفل التطبيقات")
             .familyActivityPicker(isPresented: $showPicker, selection: $pickerSelection)
             .onChange(of: pickerSelection) { _, new in model.setSelection(new) }
+        }
+    }
+}
+
+/// القفل عن طريق تطبيق الاختصارات: عند فتح تطبيق مختار وقت الصلاة يُقفل فوراً
+struct ShortcutLockSection: View {
+    @Environment(AppModel.self) private var model
+    @State private var expanded: Bool
+
+    init(expanded: Bool = false) { _expanded = State(initialValue: expanded) }
+
+    private let steps = [
+        "افتح تطبيق «الاختصارات»، ثم «الأتمتة»، ثم +",
+        "اختر «التطبيق»، وحدّد التطبيقات التي تريد قفلها، واختر «عند الفتح»",
+        "اختر «التشغيل فوراً»، وأطفئ «الإشعار عند التشغيل»",
+        "ابحث عن «صلاتي»، واختر «اقفل إن كان وقت الصلاة»",
+    ]
+
+    var body: some View {
+        Section {
+            LabeledContent("آخر تشغيل", value: model.lastShortcutRun.map {
+                "\(DayKey.of($0).suffix(5)) \(Format.time($0))"
+            } ?? "لم يُضف بعد")
+            DisclosureGroup("طريقة الإضافة", isExpanded: $expanded) {
+                ForEach(Array(steps.enumerated()), id: \.offset) { i, step in
+                    Text("\(Format.number(i + 1)). \(step)").font(.app(.footnote))
+                }
+            }
+            Link("افتح الاختصارات", destination: URL(string: "shortcuts://")!)
+        } header: {
+            Text("القفل بالاختصارات")
+        } footer: {
+            Text("إن لم تُقفل التطبيقات وحدها: يُقفل التطبيق لحظة فتحه في وقت الصلاة. تضيفه مرة واحدة فقط.")
         }
     }
 }
